@@ -1,0 +1,6 @@
+id=lunaris_dualband_hotspot
+name=OnePlus 8T Dual-Band Bridged Hotspot (Lunaris)
+version=v1.3
+versionCode=130
+author=Rahul
+description=Enables 2.4 GHz + 5 GHz concurrent Dual-Band Bridged SoftAP (ap_br_wlan2) on OnePlus 8T (kebab) Lunaris AOSP with SELinux bridge ioctl fix and KernelSU fallback.

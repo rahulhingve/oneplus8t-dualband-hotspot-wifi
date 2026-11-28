@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_wifiBridgedSoftApSupported">true</bool>
+    <bool name="config_wifiSoftapAutoUpgradeToBridgedConfigWhenSupported">true</bool>
+    <bool name="config_wifiSoftapUpgradeTetheredTo2g5gBridgedIfBandsAreSubset">true</bool>
+    <bool name="config_wifiStaWithBridgedSoftApConcurrencySupported">true</bool>
+    <bool name="config_wifiSoftapAcsIncludeDfs">false</bool>
+    <string name="config_wifiSoftap2gChannelList" translatable="false">1-11</string>
+    <string name="config_wifiSoftap5gChannelList" translatable="false">36,40,44,48,149,153,157,161,165</string>
+</resources>

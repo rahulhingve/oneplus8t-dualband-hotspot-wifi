@@ -1,0 +1,2 @@
+allowxperm hal_wifi_server hal_wifi_default udp_socket ioctl 0x89a0-0x89a3
+allowxperm hal_wifi_default hal_wifi_server udp_socket ioctl 0x89a0-0x89a3

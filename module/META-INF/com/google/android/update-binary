@@ -1,0 +1,25 @@
+#!/sbin/sh
+#################
+# Initialization
+#################
+
+umask 022
+
+ui_print() {
+  echo "$1"
+}
+
+OUTFD="$2"
+ZIPFILE="$3"
+
+mount /data 2>/dev/null
+
+if [ -f /data/adb/magisk/util_functions.sh ]; then
+  ui_print "! Install this module inside KernelSU Manager."
+  exit 1
+fi
+
+ui_print "*********************************************************"
+ui_print " Please flash this module inside KernelSU Manager app!   "
+ui_print "*********************************************************"
+exit 1

@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+build/
+*.unsigned.apk
+framework-res.apk
+status.log
+.DS_Store
