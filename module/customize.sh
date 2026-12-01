@@ -13,17 +13,33 @@ SDK="$(getprop ro.build.version.sdk)"
 ui_print "- Android SDK: ${SDK:-unknown} ($(getprop ro.build.version.release))"
 
 set_perm_recursive "$MODPATH/system" 0 0 0755 0644 u:object_r:system_file:s0
+set_perm_recursive "$MODPATH/webroot" 0 0 0755 0644
+set_perm "$MODPATH/bin/hsctl" 0 0 0755
 set_perm "$MODPATH/service.sh" 0 0 0755
 set_perm "$MODPATH/action.sh" 0 0 0755
 set_perm "$MODPATH/uninstall.sh" 0 0 0755
 [ -f "$MODPATH/sepolicy.rule" ] && set_perm "$MODPATH/sepolicy.rule" 0 0 0644
 
-ui_print "- Added SELinux bridge ioctl rule (sepolicy.rule: 0x89a0-0x89a3)"
+if [ ! -f /data/adb/dualband_hotspot.conf ]; then
+  cat > /data/adb/dualband_hotspot.conf << 'EOF'
+mode=split
+ssid_2g=
+ssid_5g=
+keep_5g=1
+EOF
+  chmod 0644 /data/adb/dualband_hotspot.conf
+  ui_print "- Created default config (/data/adb/dualband_hotspot.conf): mode=split, keep_5g=1"
+else
+  ui_print "- Preserved existing /data/adb/dualband_hotspot.conf"
+fi
+
+ui_print "- Added SELinux rules (bridge ioctl 0x89a0-0x89a3 + hostapd ctrl sendto)"
 if [ -d /data/adb/metamodule ]; then
   ui_print "- KernelSU metamodule detected; /product/overlay/WifiDualBandKebab.apk will mount at boot."
 else
   ui_print "- No KSU metamodule detected; service.sh root fallback will apply configs at boot."
 fi
 
-ui_print "- Installed Dual-Band Bridged Hotspot module (v1.3)"
-ui_print "- Reboot to activate SELinux bridge rule + Dual-Band (2.4 + 5 GHz) Hotspot!"
+ui_print "- Installed Dual-Band Bridged Hotspot (v2.0)"
+ui_print "- Includes: 5 GHz anti-drop fix, split 2.4/5 GHz SSIDs, and KernelSU WebUI!"
+ui_print "- Reboot to activate SELinux rules + start background watcher."

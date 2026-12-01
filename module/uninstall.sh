@@ -1,14 +1,22 @@
 #!/system/bin/sh
-# Cleanup runtime fallback overrides if module is removed.
+# Cleanup runtime overrides, daemon, and config if module is removed.
+
+killall hsctl 2>/dev/null || true
+
+cmd wifi force-softap-band disabled </dev/null >/dev/null 2>&1 || true
 
 for b in \
   config_wifiBridgedSoftApSupported \
   config_wifiSoftapAutoUpgradeToBridgedConfigWhenSupported \
   config_wifiSoftapUpgradeTetheredTo2g5gBridgedIfBandsAreSubset \
   config_wifiStaWithBridgedSoftApConcurrencySupported \
-  config_wifiSoftapAcsIncludeDfs; do
+  config_wifiSoftapAcsIncludeDfs \
+  config_wifiFrameworkSoftApDisableBridgedModeShutdownIdleInstanceWhenCharging \
+  config_wifiSoftapAutoAppendLowerBandsToBandConfigurationEnabled; do
   cmd wifi force-overlay-config-value bool "$b" disabled false </dev/null >/dev/null 2>&1 || true
 done
+
+cmd wifi force-overlay-config-value integer config_wifiFrameworkSoftApShutDownIdleInstanceInBridgedModeTimeoutMillisecond disabled 300000 </dev/null >/dev/null 2>&1 || true
 
 for s in \
   config_wifiSoftap2gChannelList \
@@ -21,4 +29,4 @@ for ov in $(cmd overlay list com.android.wifi.resources </dev/null 2>&1 | sed -n
 done
 
 cmd wifi reload-resources </dev/null >/dev/null 2>&1 || true
-rm -rf /mnt/.kdb_wifi_ov /dev/.kdb_wifi_svc.lock 2>/dev/null
+rm -rf /mnt/.kdb_wifi_ov /dev/.kdb_wifi_svc.lock /data/adb/dualband_hotspot.pid /data/adb/dualband_hotspot.conf 2>/dev/null

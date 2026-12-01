@@ -1,2 +1,9 @@
+# Allow Android Wi-Fi HAL (android.hardware.wifi-service) to execute Linux
+# bridge ioctls (SIOCBRADDIF / SIOCBRDELIF = 0x89a0..0x89a3) on AP netdevs
+# in SELinux Enforcing mode for Dual-Band Bridged SoftAP (ap_br_wlan2).
 allowxperm hal_wifi_server hal_wifi_default udp_socket ioctl 0x89a0-0x89a3
 allowxperm hal_wifi_default hal_wifi_server udp_socket ioctl 0x89a0-0x89a3
+
+# Allow hostapd HAL to reply over UNIX DGRAM control sockets to KernelSU root
+# tooling in /data/vendor/wifi/hostapd/sockets for per-band SSID control.
+allow hal_wifi_hostapd_default ksu unix_dgram_socket sendto

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dual-Band Hotspot Control</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --card2: #1c222b;
+    --border: #2b323d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #4c9aff;
+    --accent-dim: rgba(76,154,255,.15);
+    --green: #3fb950;
+    --green-dim: rgba(63,185,80,.15);
+    --amber: #d29922;
+    --amber-dim: rgba(210,153,34,.15);
+    --red: #f85149;
+    --red-dim: rgba(248,81,73,.15);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 14px 14px 36px;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px; line-height: 1.45;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 14px; gap: 10px;
+  }
+  .title { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
+  .subtitle { font-size: 12px; color: var(--muted); }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; padding: 4px 10px;
+    border-radius: 999px; border: 1px solid var(--border); background: var(--card);
+    white-space: nowrap;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.off { background: var(--red); }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 14px; padding: 14px; margin-bottom: 12px;
+  }
+  .card-title {
+    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted); margin: 0 0 10px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .radios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 420px) { .radios { grid-template-columns: 1fr; } }
+  .radio-box {
+    background: var(--card2); border: 1px solid var(--border);
+    border-radius: 11px; padding: 11px;
+  }
+  .radio-box.up { border-color: rgba(63,185,80,.45); }
+  .rb-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .rb-band { font-weight: 700; font-size: 13px; }
+  .badge {
+    font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+  }
+  .badge.on { background: var(--green-dim); color: var(--green); }
+  .badge.off { background: var(--red-dim); color: var(--red); }
+  .badge.warn { background: var(--amber-dim); color: var(--amber); }
+  .rb-ssid { font-size: 14px; font-weight: 600; word-break: break-word; margin-bottom: 4px; }
+  .rb-meta { font-size: 11px; color: var(--muted); }
+  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mode-btn {
+    text-align: left; background: var(--card2); color: var(--text);
+    border: 1.5px solid var(--border); border-radius: 11px;
+    padding: 10px 11px; cursor: pointer; font: inherit; transition: .15s;
+  }
+  .mode-btn.active {
+    border-color: var(--accent); background: var(--accent-dim);
+  }
+  .mode-btn .m-name { font-weight: 700; font-size: 13px; display: block; }
+  .mode-btn .m-desc { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field label {
+    display: flex; justify-content: space-between; font-size: 12px;
+    font-weight: 600; color: var(--text); margin-bottom: 5px;
+  }
+  .field .cnt { font-weight: 400; color: var(--muted); font-size: 11px; }
+  .field .cnt.over { color: var(--red); font-weight: 700; }
+  input[type=text] {
+    width: 100%; background: var(--card2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px; font-size: 14px; outline: none;
+  }
+  input[type=text]:focus { border-color: var(--accent); }
+  input[type=text]:disabled { opacity: .45; }
+  .hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .switch-title { font-weight: 600; font-size: 13px; }
+  .switch-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .toggle {
+    position: relative; width: 46px; height: 26px; flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; border-radius: 999px; background: #30363d;
+    transition: .2s; cursor: pointer;
+  }
+  .slider:before {
+    content: ""; position: absolute; width: 20px; height: 20px;
+    left: 3px; top: 3px; border-radius: 50%; background: #fff; transition: .2s;
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider:before { transform: translateX(20px); }
+  .actions { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+  .btn {
+    width: 100%; border: none; border-radius: 11px; padding: 12px 14px;
+    font-size: 14px; font-weight: 700; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .btn-primary { background: var(--accent); color: #08121e; }
+  .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .banner {
+    font-size: 12px; border-radius: 10px; padding: 9px 11px; margin-bottom: 12px;
+    border: 1px solid var(--amber); background: var(--amber-dim); color: #f2cc60;
+    display: none;
+  }
+  .banner.show { display: block; }
+  .status-msg {
+    text-align: center; font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 8px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="title">Dual-Band Hotspot</div>
+    <div class="subtitle">OnePlus 8T (kebab) &middot; v2.0</div>
+  </div>
+  <div class="pill" id="overallPill" onclick="refreshStatus()" style="cursor:pointer">
+    <span class="dot" id="overallDot"></span>
+    <span id="overallText">Checking...</span>
+  </div>
+</div>
+
+<div class="banner" id="restartBanner">
+  Band mode changed! Tap <b>Save &amp; Restart Hotspot</b> below so radio bands re-initialize.
+</div>
+
+<div class="card">
+  <div class="card-title">
+    <span>Live Radio Status</span>
+    <span id="metaBadges" style="font-weight:500;text-transform:none;letter-spacing:0"></span>
+  </div>
+  <div class="radios">
+    <div class="radio-box" id="card2g">
+      <div class="rb-top">
+        <span class="rb-band">2.4 GHz</span>
+        <span class="badge off" id="b2gState">OFF</span>
+      </div>
+      <div class="rb-ssid" id="b2gSsid">&mdash;</div>
+      <div class="rb-meta" id="b2gMeta">Waiting for hotspot...</div>
+    </div>
+    <div class="radio-box" id="card5g">
+      <div class="rb-top">
+        <span class="rb-band">5 GHz</span>
+        <span class="badge off" id="b5gState">OFF</span>
+      </div>
+      <div class="rb-ssid" id="b5gSsid">&mdash;</div>
+      <div class="rb-meta" id="b5gMeta">Waiting for hotspot...</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Band Mode</div>
+  <div class="modes">
+    <button class="mode-btn" data-mode="split" onclick="selectMode('split')">
+      <span class="m-name">Dual &middot; Split SSID</span>
+      <span class="m-desc">2.4 + 5 GHz separate names</span>
+    </button>
+    <button class="mode-btn" data-mode="dual" onclick="selectMode('dual')">
+      <span class="m-name">Dual &middot; Same SSID</span>
+      <span class="m-desc">2.4 + 5 GHz unified name</span>
+    </button>
+    <button class="mode-btn" data-mode="5g" onclick="selectMode('5g')">
+      <span class="m-name">5 GHz Only</span>
+      <span class="m-desc">Strict 5 GHz AC/AX speed</span>
+    </button>
+    <button class="mode-btn" data-mode="2g" onclick="selectMode('2g')">
+      <span class="m-name">2.4 GHz Only</span>
+      <span class="m-desc">Max range / legacy devices</span>
+    </button>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-title">Per-Band Network Names (SSID)</div>
+  <div class="field">
+    <label for="ssid2g">
+      <span>2.4 GHz SSID</span>
+      <span class="cnt" id="cnt2g">0 / 32 bytes</span>
+    </label>
+    <input type="text" id="ssid2g" placeholder="Blank = keep Android Hotspot name" oninput="updateCounts()">
+  </div>
+  <div class="field">
+    <label for="ssid5g">
+      <span>5 GHz SSID</span>
+      <span class="cnt" id="cnt5g">0 / 32 bytes</span>
+    </label>
+    <input type="text" id="ssid5g" placeholder="Blank = auto <Hotspot Name>-5G" oninput="updateCounts()">
+  </div>
+  <div class="hint">
+    Password &amp; WPA2/WPA3 security stay synced automatically with Android Hotspot settings.
+  </div>
+</div>
+
+<div class="card">
+  <div class="switch-row">
+    <div>
+      <div class="switch-title">Keep 5 GHz Always On (Anti-Drop)</div>
+      <div class="switch-sub">Prevents Android from turning off 5 GHz after 5 min idle</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="keep5g" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="btn btn-primary" id="btnApply" onclick="applySettings(false)">Apply Settings Live</button>
+  <button class="btn btn-secondary" id="btnRestart" onclick="applySettings(true)">Save &amp; Restart Hotspot</button>
+</div>
+<div class="status-msg" id="statusMsg"></div>
+
+<script>
+const HSCTL = "/data/adb/modules/lunaris_dualband_hotspot/bin/hsctl";
+const enc = new TextEncoder();
+let selectedMode = "split";
+let initialMode = "split";
+let dirtyForm = false;
+let cbCounter = 0;
+
+function execKsu(cmd) {
+  return new Promise((resolve, reject) => {
+    if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
+      reject(new Error("KernelSU WebUI bridge unavailable"));
+      return;
+    }
+    const cb = "__kdb_cb_" + (++cbCounter);
+    window[cb] = (errno, stdout, stderr) => {
+      delete window[cb];
+      if (errno === 0) resolve(stdout || "");
+      else reject(new Error((stderr || stdout || ("exit " + errno)).trim()));
+    };
+    try {
+      window.ksu.exec(cmd, "{}", cb);
+    } catch (e) {
+      delete window[cb];
+      reject(e);
+    }
+  });
+}
+
+function toHex(str) {
+  const bytes = enc.encode(str || "");
+  let h = "";
+  for (let i = 0; i < bytes.length; i++) {
+    h += bytes[i].toString(16).padStart(2, "0");
+  }
+  return h;
+}
+
+function utf8Len(str) {
+  return enc.encode(str || "").length;
+}
+
+function setMsg(text, isErr) {
+  const el = document.getElementById("statusMsg");
+  el.textContent = text || "";
+  el.style.color = isErr ? "#f85149" : "#8b949e";
+}
+
+function updateCounts() {
+  dirtyForm = true;
+  for (const [id, cid] of [["ssid2g", "cnt2g"], ["ssid5g", "cnt5g"]]) {
+    const val = document.getElementById(id).value;
+    const len = utf8Len(val);
+    const ce = document.getElementById(cid);
+    ce.textContent = len + " / 32 bytes";
+    ce.className = len > 32 ? "cnt over" : "cnt";
+  }
+  updateFieldLocks();
+}
+
+function updateFieldLocks() {
+  const s2 = document.getElementById("ssid2g");
+  const s5 = document.getElementById("ssid5g");
+  s2.disabled = (selectedMode === "dual" || selectedMode === "5g");
+  s5.disabled = (selectedMode === "dual" || selectedMode === "2g");
+  s5.placeholder = selectedMode === "5g"
+    ? "Blank = use Android Hotspot name"
+    : "Blank = auto <Hotspot Name>-5G";
+  const banner = document.getElementById("restartBanner");
+  const bandChanged = (selectedMode !== initialMode) &&
+    !(["split", "dual"].includes(selectedMode) && ["split", "dual"].includes(initialMode));
+  banner.className = bandChanged ? "banner show" : "banner";
+}
+
+function selectMode(m) {
+  dirtyForm = true;
+  selectedMode = m;
+  document.querySelectorAll(".mode-btn").forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-mode") === m);
+  });
+  updateFieldLocks();
+}
+
+function renderIfaceCard(cardId, stateId, ssidId, metaId, info, label) {
+  const card = document.getElementById(cardId);
+  const badge = document.getElementById(stateId);
+  const ssid = document.getElementById(ssidId);
+  const meta = document.getElementById(metaId);
+  if (!info || !info.up) {
+    card.classList.remove("up");
+    badge.className = "badge off";
+    badge.textContent = info && info.sock ? "DISABLED" : "OFF";
+    ssid.textContent = "\u2014";
+    meta.textContent = info && info.sock
+      ? (info.iface + " idle/stopped")
+      : (label + " interface inactive");
+    return;
+  }
+  card.classList.add("up");
+  badge.className = "badge on";
+  badge.textContent = "ACTIVE";
+  ssid.textContent = info.ssid || "(hidden)";
+  meta.textContent = info.iface + " \u00b7 Ch " + info.channel + " (" + info.freq + " MHz \u00b7 " +
+    info.bw + " MHz) \u00b7 " + info.clients + (info.clients === 1 ? " client" : " clients");
+}
+
+function renderStatus(data) {
+  initialMode = data.mode || "split";
+  if (!dirtyForm) {
+    selectedMode = initialMode;
+    document.querySelectorAll(".mode-btn").forEach(b => {
+      b.classList.toggle("active", b.getAttribute("data-mode") === selectedMode);
+    });
+    document.getElementById("ssid2g").value = data.ssid_2g || "";
+    document.getElementById("ssid5g").value = data.ssid_5g || "";
+    document.getElementById("keep5g").checked = !!data.keep_5g;
+    updateFieldLocks();
+    for (const [id, cid] of [["ssid2g", "cnt2g"], ["ssid5g", "cnt5g"]]) {
+      const len = utf8Len(document.getElementById(id).value);
+      const ce = document.getElementById(cid);
+      ce.textContent = len + " / 32 bytes";
+      ce.className = len > 32 ? "cnt over" : "cnt";
+    }
+  }
+
+  let r2 = null, r5 = null;
+  for (const inf of (data.ifaces || [])) {
+    if (inf.freq >= 4900) r5 = inf;
+    else if (inf.freq >= 2400) r2 = inf;
+    else if (inf.iface === "wlan3" && !r5) r5 = inf;
+    else if (inf.iface === "wlan2" && !r2) r2 = inf;
+  }
+
+  renderIfaceCard("card2g", "b2gState", "b2gSsid", "b2gMeta", r2, "2.4 GHz");
+  renderIfaceCard("card5g", "b5gState", "b5gSsid", "b5gMeta", r5, "5 GHz");
+
+  const dot = document.getElementById("overallDot");
+  const txt = document.getElementById("overallText");
+  if (r2 && r2.up && r5 && r5.up) {
+    dot.className = "dot on"; txt.textContent = "Dual-Band UP";
+  } else if (r5 && r5.up) {
+    dot.className = "dot on"; txt.textContent = "5 GHz UP";
+  } else if (r2 && r2.up) {
+    dot.className = "dot on"; txt.textContent = "2.4 GHz UP";
+  } else {
+    dot.className = "dot off"; txt.textContent = "Hotspot OFF";
+  }
+
+  const badges = [];
+  if (data.bridge) badges.push("ap_br_wlan2");
+  badges.push(data.daemon ? "watcher OK" : "watcher OFF");
+  document.getElementById("metaBadges").textContent = badges.join(" \u00b7 ");
+}
+
+async function refreshStatus() {
+  try {
+    const raw = await execKsu(HSCTL + " status");
+    const data = JSON.parse(raw.trim());
+    renderStatus(data);
+  } catch (e) {
+    setMsg("Status error: " + e.message, true);
+  }
+}
+
+async function applySettings(doRestart) {
+  const s2 = document.getElementById("ssid2g").value.trim();
+  const s5 = document.getElementById("ssid5g").value.trim();
+  const k5 = document.getElementById("keep5g").checked ? "1" : "0";
+  if (utf8Len(s2) > 32 || utf8Len(s5) > 32) {
+    setMsg("SSID must be 32 UTF-8 bytes or fewer.", true);
+    return;
+  }
+  const b1 = document.getElementById("btnApply");
+  const b2 = document.getElementById("btnRestart");
+  b1.disabled = true; b2.disabled = true;
+  setMsg(doRestart ? "Applying & restarting hotspot..." : "Applying settings live...", false);
+  try {
+    const cmd = HSCTL + " set-hex " + selectedMode + " " + k5 + " " +
+      (toHex(s2) || "\"\"") + " " + (toHex(s5) || "\"\"") + (doRestart ? " --restart" : "");
+    await execKsu(cmd);
+    // Ensure background watcher daemon is running (self-daemonizes with /dev/null stdio)
+    await execKsu(HSCTL + " daemon --bg");
+    dirtyForm = false;
+    await refreshStatus();
+    const note = doRestart
+      ? "Hotspot restarted & synced."
+      : (["split", "dual"].includes(selectedMode) === ["split", "dual"].includes(initialMode)
+          ? "Applied live!"
+          : "Saved! Tap Save & Restart Hotspot to switch active band.");
+    setMsg(note, false);
+    if (window.ksu && window.ksu.toast) window.ksu.toast(note);
+  } catch (e) {
+    setMsg("Apply failed: " + e.message, true);
+  } finally {
+    b1.disabled = false; b2.disabled = false;
+  }
+}
+
+refreshStatus();
+setInterval(refreshStatus, 5000);
+</script>
+</body>
+</html>

@@ -1,39 +1,40 @@
 #!/system/bin/sh
-# KernelSU Action button script: checks status, applies fallback if missing, prints result.
+# KernelSU Action script: ensures watcher + anti-drop + split SSIDs are active,
+# prints live 2.4 GHz & 5 GHz status, and keeps summary visible briefly.
 
 MODDIR="${0%/*}"
+HSCTL="$MODDIR/bin/hsctl"
 
-echo "=== OnePlus 8T Dual-Band Hotspot Status (v1.3) ==="
-echo "Mounted static APK: $([ -f /product/overlay/WifiDualBandKebab.apk ] && echo YES || echo NO)"
+echo "=== OnePlus 8T Dual-Band Hotspot (v2.0) ==="
+echo "Mounted static RRO: $([ -f /product/overlay/WifiDualBandKebab.apk ] && echo YES || echo NO)"
+
+if [ -x "$HSCTL" ]; then
+  "$HSCTL" apply </dev/null >/dev/null 2>&1 || true
+  "$HSCTL" daemon --bg </dev/null >/dev/null 2>&1 || true
+else
+  sh "$MODDIR/service.sh"
+fi
 
 FEATURES="$(cmd wifi get-softap-supported-features </dev/null 2>&1)"
-if ! echo "$FEATURES" | grep -q "wifi_softap_bridged_ap_supported"; then
-  echo ""
-  echo "Dual-band feature not active yet — running setup..."
-  if [ -x "$MODDIR/service.sh" ]; then
-    sh "$MODDIR/service.sh"
-  fi
-  FEATURES="$(cmd wifi get-softap-supported-features </dev/null 2>&1)"
-fi
-
 echo ""
-echo "--- Overlay Manager ---"
-cmd overlay list com.android.wifi.resources </dev/null 2>&1 | grep -E "dualband|kebab_" || echo "(no custom overlay active)"
-
-echo ""
-echo "--- SoftAP Supported Features ---"
+echo "--- SoftAP Features ---"
 echo "$FEATURES"
 
-echo ""
-if echo "$FEATURES" | grep -q "wifi_softap_bridged_ap_supported"; then
-  echo "RESULT: DUAL-BAND (2.4 + 5 GHz) READY!"
-else
-  echo "RESULT: NOT ACTIVE YET — check log below."
+if [ -x "$HSCTL" ]; then
+  echo ""
+  echo "--- Live Hotspot Status ---"
+  JSON="$("$HSCTL" status </dev/null 2>&1)"
+  echo "$JSON"
+  echo ""
+  for iface in wlan2 wlan3; do
+    if [ -S "/data/vendor/wifi/hostapd/ctrl/$iface" ]; then
+      echo "[$iface]"
+      "$HSCTL" cmd "/data/vendor/wifi/hostapd/ctrl/$iface" STATUS </dev/null 2>&1 \
+        | grep -E "^(state|freq|channel|ssid\[0\]|num_sta\[0\]|he_oper_chwidth)=" || true
+    fi
+  done
 fi
 
 echo ""
-echo "--- Recent Module Log ---"
-tail -n 12 "$MODDIR/status.log" 2>/dev/null || echo "(no log)"
-
-# Keep output visible briefly if manager auto-closes on exit
+echo "Tip: Open WebUI in KernelSU Manager to set separate 2.4/5 GHz SSIDs or force 5 GHz Only."
 sleep 4
