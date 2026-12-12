@@ -106,7 +106,7 @@ refresh_softap_capability() {
 }
 
 : > "$LOGFILE"
-log "Starting dual-band SoftAP setup (v2.0)..."
+log "Starting dual-band SoftAP + Router Portal setup (v3.0)..."
 
 if [ ! -f "$CFG_FILE" ]; then
   cat > "$CFG_FILE" << 'EOF'
@@ -114,8 +114,11 @@ mode=split
 ssid_2g=
 ssid_5g=
 keep_5g=1
+portal_en=1
+notify_en=1
+portal_pin=
 EOF
-  chmod 0644 "$CFG_FILE"
+  chmod 0600 "$CFG_FILE"
 fi
 
 if ! wait_boot_and_wifi; then
@@ -143,8 +146,8 @@ fi
 if [ -x "$HSCTL" ]; then
   "$HSCTL" apply </dev/null >/dev/null 2>&1 || true
   log "Applied hsctl config: $("$HSCTL" status </dev/null 2>&1)"
-  "$HSCTL" daemon --bg </dev/null >/dev/null 2>&1 || true
-  log "Started hsctl inotify daemon (pid=$(cat /data/adb/dualband_hotspot.pid 2>/dev/null))."
+  "$HSCTL" daemon --bg --replace </dev/null >/dev/null 2>&1 || true
+  log "Started hsctl router daemon (pid=$(cat /data/adb/dualband_hotspot.pid 2>/dev/null))."
 fi
 
 FEATURES="$(cmd wifi get-softap-supported-features </dev/null 2>&1 | tr '\n' ',')"

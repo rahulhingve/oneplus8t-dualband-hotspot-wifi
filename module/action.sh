@@ -5,12 +5,13 @@
 MODDIR="${0%/*}"
 HSCTL="$MODDIR/bin/hsctl"
 
-echo "=== OnePlus 8T Dual-Band Hotspot (v2.0) ==="
+echo "=== OnePlus 8T Pocket Router (v3.0) ==="
 echo "Mounted static RRO: $([ -f /product/overlay/WifiDualBandKebab.apk ] && echo YES || echo NO)"
 
 if [ -x "$HSCTL" ]; then
   "$HSCTL" apply </dev/null >/dev/null 2>&1 || true
   "$HSCTL" daemon --bg </dev/null >/dev/null 2>&1 || true
+  "$HSCTL" notify </dev/null >/dev/null 2>&1 || true
 else
   sh "$MODDIR/service.sh"
 fi
@@ -36,5 +37,5 @@ if [ -x "$HSCTL" ]; then
 fi
 
 echo ""
-echo "Tip: Open WebUI in KernelSU Manager to set separate 2.4/5 GHz SSIDs or force 5 GHz Only."
+echo "Tip: Manage from any connected device at http://192.168.1.1 , http://192.168.43.1 , or http://router.lan (or KernelSU WebUI)."
 sleep 4

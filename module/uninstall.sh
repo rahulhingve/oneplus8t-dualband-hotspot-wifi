@@ -1,6 +1,8 @@
 #!/system/bin/sh
-# Cleanup runtime overrides, daemon, and config if module is removed.
+# Cleanup runtime overrides, portal NAT rules, daemon, and config if module is removed.
 
+MODDIR="${0%/*}"
+[ -x "$MODDIR/bin/hsctl" ] && "$MODDIR/bin/hsctl" portal-teardown </dev/null >/dev/null 2>&1 || true
 killall hsctl 2>/dev/null || true
 
 cmd wifi force-softap-band disabled </dev/null >/dev/null 2>&1 || true

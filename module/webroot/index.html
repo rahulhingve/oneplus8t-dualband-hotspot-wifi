@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Dual-Band Hotspot Control</title>
+<title>OnePlus 8T Pocket Router · Dual-Band &amp; Tapo CCTV</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -23,23 +23,25 @@
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
-    margin: 0; padding: 14px 14px 36px;
+    margin: 0 auto; max-width: 720px; padding: 14px 14px 44px;
     background: var(--bg); color: var(--text);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px; line-height: 1.45;
   }
   .header {
     display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 14px; gap: 10px;
+    margin-bottom: 14px; gap: 10px; flex-wrap: wrap;
   }
   .title { font-size: 18px; font-weight: 700; letter-spacing: -.2px; }
   .subtitle { font-size: 12px; color: var(--muted); }
+  .hdr-right { display: flex; align-items: center; gap: 8px; }
   .pill {
     display: inline-flex; align-items: center; gap: 6px;
-    font-size: 11px; font-weight: 600; padding: 4px 10px;
+    font-size: 11px; font-weight: 600; padding: 5px 10px;
     border-radius: 999px; border: 1px solid var(--border); background: var(--card);
-    white-space: nowrap;
+    white-space: nowrap; color: var(--text); text-decoration: none;
   }
+  .pill.btn-sm { cursor: pointer; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
   .dot.on { background: var(--green); box-shadow: 0 0 8px var(--green); }
   .dot.off { background: var(--red); }
@@ -48,12 +50,12 @@
     border-radius: 14px; padding: 14px; margin-bottom: 12px;
   }
   .card-title {
-    font-size: 12px; font-weight: 700; text-transform: uppercase;
+    font-size: 11px; font-weight: 700; text-transform: uppercase;
     letter-spacing: .6px; color: var(--muted); margin: 0 0 10px;
-    display: flex; justify-content: space-between; align-items: center;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
   }
   .radios { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  @media (max-width: 420px) { .radios { grid-template-columns: 1fr; } }
+  @media (max-width: 460px) { .radios { grid-template-columns: 1fr; } }
   .radio-box {
     background: var(--card2); border: 1px solid var(--border);
     border-radius: 11px; padding: 11px;
@@ -63,47 +65,65 @@
   .rb-band { font-weight: 700; font-size: 13px; }
   .badge {
     font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+    display: inline-block; white-space: nowrap;
   }
   .badge.on { background: var(--green-dim); color: var(--green); }
   .badge.off { background: var(--red-dim); color: var(--red); }
   .badge.warn { background: var(--amber-dim); color: var(--amber); }
+  .badge.blue { background: var(--accent-dim); color: var(--accent); }
   .rb-ssid { font-size: 14px; font-weight: 600; word-break: break-word; margin-bottom: 4px; }
   .rb-meta { font-size: 11px; color: var(--muted); }
-  .modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .url-bar {
+    display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; padding-top: 10px;
+    border-top: 1px solid var(--border); align-items: center;
+  }
+  .url-chip {
+    background: var(--card2); border: 1px solid var(--border); color: var(--accent);
+    border-radius: 8px; padding: 4px 9px; font-size: 11px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .modes3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  @media (max-width: 460px) { .modes3 { grid-template-columns: 1fr; } }
   .mode-btn {
     text-align: left; background: var(--card2); color: var(--text);
     border: 1.5px solid var(--border); border-radius: 11px;
     padding: 10px 11px; cursor: pointer; font: inherit; transition: .15s;
   }
-  .mode-btn.active {
-    border-color: var(--accent); background: var(--accent-dim);
-  }
+  .mode-btn.active { border-color: var(--accent); background: var(--accent-dim); }
   .mode-btn .m-name { font-weight: 700; font-size: 13px; display: block; }
   .mode-btn .m-desc { font-size: 11px; color: var(--muted); display: block; margin-top: 2px; }
   .field { margin-bottom: 12px; }
   .field:last-child { margin-bottom: 0; }
   .field label {
     display: flex; justify-content: space-between; font-size: 12px;
-    font-weight: 600; color: var(--text); margin-bottom: 5px;
+    font-weight: 600; color: var(--text); margin-bottom: 5px; gap: 8px;
   }
   .field .cnt { font-weight: 400; color: var(--muted); font-size: 11px; }
   .field .cnt.over { color: var(--red); font-weight: 700; }
-  input[type=text] {
+  input[type=text], input[type=password] {
     width: 100%; background: var(--card2); color: var(--text);
     border: 1px solid var(--border); border-radius: 10px;
-    padding: 10px 12px; font-size: 14px; outline: none;
+    padding: 10px 12px; font-size: 14px; outline: none; font-family: inherit;
   }
-  input[type=text]:focus { border-color: var(--accent); }
-  input[type=text]:disabled { opacity: .45; }
+  input[type=text]:focus, input[type=password]:focus { border-color: var(--accent); }
+  input:disabled { opacity: .45; }
+  .pw-wrap { position: relative; }
+  .pw-wrap input { padding-right: 46px; }
+  .pw-eye {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    background: transparent; border: none; color: var(--muted); cursor: pointer;
+    font-size: 12px; font-weight: 600; padding: 4px 6px;
+  }
   .hint { font-size: 11px; color: var(--muted); margin-top: 5px; }
   .switch-row {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.05);
   }
+  .switch-row:first-child { padding-top: 0; }
+  .switch-row:last-child { border-bottom: none; padding-bottom: 0; }
   .switch-title { font-weight: 600; font-size: 13px; }
   .switch-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
-  .toggle {
-    position: relative; width: 46px; height: 26px; flex-shrink: 0;
-  }
+  .toggle { position: relative; width: 46px; height: 26px; flex-shrink: 0; }
   .toggle input { opacity: 0; width: 0; height: 0; }
   .slider {
     position: absolute; inset: 0; border-radius: 999px; background: #30363d;
@@ -115,15 +135,46 @@
   }
   input:checked + .slider { background: var(--accent); }
   input:checked + .slider:before { transform: translateX(20px); }
-  .actions { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
   .btn {
-    width: 100%; border: none; border-radius: 11px; padding: 12px 14px;
-    font-size: 14px; font-weight: 700; cursor: pointer;
-    display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: none; border-radius: 10px; padding: 10px 13px;
+    font-size: 13px; font-weight: 700; cursor: pointer; font-family: inherit;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none; transition: .12s;
   }
+  .btn-full { width: 100%; padding: 12px 14px; font-size: 14px; border-radius: 11px; }
   .btn-primary { background: var(--accent); color: #08121e; }
+  .btn-green { background: var(--green); color: #07190c; }
   .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-danger { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,81,73,.35); }
+  .btn-xs { padding: 6px 10px; font-size: 11px; border-radius: 8px; }
   .btn:disabled { opacity: .5; cursor: default; }
+  .actions { display: flex; flex-direction: column; gap: 9px; margin-top: 4px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 460px) { .grid2 { grid-template-columns: 1fr; } }
+  .cam-hero {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 11px;
+    padding: 11px; margin-bottom: 10px;
+    display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .cam-ip { font-size: 16px; font-weight: 700; font-family: ui-monospace, monospace; }
+  .stream-box {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 11px;
+    padding: 11px; margin-top: 8px;
+  }
+  .stream-hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+  .stream-url {
+    font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted);
+    word-break: break-all; margin-bottom: 8px; background: var(--bg);
+    padding: 6px 8px; border-radius: 7px; border: 1px solid var(--border);
+  }
+  .client-row {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 11px; margin-bottom: 7px;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+  }
+  .client-row:last-child { margin-bottom: 0; }
+  .client-row.cam { border-color: rgba(63,185,80,.45); }
   .banner {
     font-size: 12px; border-radius: 10px; padding: 9px 11px; margin-bottom: 12px;
     border: 1px solid var(--amber); background: var(--amber-dim); color: #f2cc60;
@@ -133,28 +184,56 @@
   .status-msg {
     text-align: center; font-size: 12px; color: var(--muted); min-height: 18px; margin-top: 8px;
   }
+  details summary { cursor: pointer; font-size: 12px; color: var(--accent); font-weight: 600; }
+  pre.code {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    padding: 8px 10px; font-size: 11px; overflow-x: auto; color: var(--text); margin: 6px 0 0;
+  }
+  .hidden { display: none !important; }
 </style>
 </head>
 <body>
 
 <div class="header">
   <div>
-    <div class="title">Dual-Band Hotspot</div>
-    <div class="subtitle">OnePlus 8T (kebab) &middot; v2.0</div>
+    <div class="title">OnePlus 8T Pocket Router</div>
+    <div class="subtitle" id="subHdr">kebab &middot; Dual-Band + Tapo C210 &middot; v3.0</div>
   </div>
-  <div class="pill" id="overallPill" onclick="refreshStatus()" style="cursor:pointer">
-    <span class="dot" id="overallDot"></span>
-    <span id="overallText">Checking...</span>
+  <div class="hdr-right">
+    <button class="pill btn-sm hidden" id="btnLogout" onclick="doLogout()">Lock</button>
+    <div class="pill btn-sm" id="overallPill" onclick="refreshStatus(true)">
+      <span class="dot" id="overallDot"></span>
+      <span id="overallText">Checking...</span>
+    </div>
   </div>
 </div>
+
+<!-- LOCK SCREEN (only shown over LAN HTTP when PIN is enabled) -->
+<div class="card hidden" id="lockCard">
+  <div class="card-title">Router Admin Login Required</div>
+  <p class="hint" style="margin-top:0;margin-bottom:10px">
+    This hotspot portal is PIN-protected. Enter your admin PIN to manage Wi-Fi bands &amp; inspect LAN devices.
+  </p>
+  <div class="field">
+    <label for="loginPin">Admin PIN</label>
+    <input type="password" id="loginPin" placeholder="Enter PIN" onkeydown="if(event.key==='Enter')doLogin()">
+  </div>
+  <div style="margin-top:10px">
+    <button class="btn btn-primary btn-full" onclick="doLogin()">Unlock Router Portal</button>
+  </div>
+  <div class="status-msg" id="loginMsg"></div>
+</div>
+
+<div id="mainApp">
 
 <div class="banner" id="restartBanner">
-  Band mode changed! Tap <b>Save &amp; Restart Hotspot</b> below so radio bands re-initialize.
+  Band selection changed (Single &harr; Dual)! Tap <b>Save &amp; Restart Hotspot</b> below so radios re-initialize.
 </div>
 
+<!-- LIVE RADIO & ROUTER URLS -->
 <div class="card">
   <div class="card-title">
-    <span>Live Radio Status</span>
+    <span>Live Radio &amp; Gateway</span>
     <span id="metaBadges" style="font-weight:500;text-transform:none;letter-spacing:0"></span>
   </div>
   <div class="radios">
@@ -175,111 +254,271 @@
       <div class="rb-meta" id="b5gMeta">Waiting for hotspot...</div>
     </div>
   </div>
-</div>
-
-<div class="card">
-  <div class="card-title">Band Mode</div>
-  <div class="modes">
-    <button class="mode-btn" data-mode="split" onclick="selectMode('split')">
-      <span class="m-name">Dual &middot; Split SSID</span>
-      <span class="m-desc">2.4 + 5 GHz separate names</span>
-    </button>
-    <button class="mode-btn" data-mode="dual" onclick="selectMode('dual')">
-      <span class="m-name">Dual &middot; Same SSID</span>
-      <span class="m-desc">2.4 + 5 GHz unified name</span>
-    </button>
-    <button class="mode-btn" data-mode="5g" onclick="selectMode('5g')">
-      <span class="m-name">5 GHz Only</span>
-      <span class="m-desc">Strict 5 GHz AC/AX speed</span>
-    </button>
-    <button class="mode-btn" data-mode="2g" onclick="selectMode('2g')">
-      <span class="m-name">2.4 GHz Only</span>
-      <span class="m-desc">Max range / legacy devices</span>
-    </button>
+  <div class="url-bar hidden" id="urlBar">
+    <span class="hint" style="margin:0;font-weight:600">Portal URLs:</span>
   </div>
 </div>
 
+<!-- TAPO C210 CCTV (CHOICE A - ZERO PHONE VIDEO LOAD) -->
 <div class="card">
-  <div class="card-title">Per-Band Network Names (SSID)</div>
+  <div class="card-title">
+    <span>Tapo C210 CCTV &middot; Direct Zero-Load Stream</span>
+    <span class="badge blue">0% Phone CPU</span>
+  </div>
+
+  <div class="cam-hero">
+    <div>
+      <div style="font-size:11px;color:var(--muted)" id="camLabel">Auto-detected 2.4 GHz RTSP IP</div>
+      <div class="cam-ip" id="camIpText">Scanning...</div>
+    </div>
+    <div class="row">
+      <button class="btn btn-secondary btn-xs" id="btnScanLan" onclick="refreshStatus(true)">Scan LAN</button>
+    </div>
+  </div>
+
   <div class="field">
+    <label for="camIpOverride">
+      <span>Camera IP Override (Optional)</span>
+      <span class="cnt" id="camIpBadge">Auto</span>
+    </label>
+    <input type="text" id="camIpOverride" placeholder="Blank = auto-use detected 2.4 GHz IP" oninput="renderTapoStreams()">
+  </div>
+
+  <!-- One-time local browser credentials (never saved to repo/device) -->
+  <div id="credsSummaryRow" class="switch-row hidden" style="margin-top:8px;padding-top:10px;border-top:1px solid var(--border)">
+    <div>
+      <div class="switch-title">Camera Account Saved in This Browser</div>
+      <div class="switch-sub" id="credsUserLabel">Username: &mdash; (stored locally in browser only)</div>
+    </div>
+    <div class="row">
+      <button class="btn btn-secondary btn-xs" onclick="toggleCredsEditor(true)">Edit</button>
+      <button class="btn btn-danger btn-xs" onclick="clearTapoCreds()">Forget</button>
+    </div>
+  </div>
+
+  <div id="credsEditor" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+    <div class="grid2">
+      <div class="field" style="margin-bottom:0">
+        <label for="tapoUser">Camera Account Username</label>
+        <input type="text" id="tapoUser" placeholder="Tapo app -> Device Settings -> Camera Account" autocomplete="username">
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="tapoPass">Camera Account Password</label>
+        <div class="pw-wrap">
+          <input type="password" id="tapoPass" placeholder="Saved only in this browser" autocomplete="current-password">
+          <button type="button" class="pw-eye" onclick="togglePwVis()">Show</button>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button class="btn btn-primary btn-xs" onclick="saveTapoCreds()">Save in This Browser</button>
+      <span class="hint" style="margin:0">One-time save in browser <code>localStorage</code>. Never uploaded or saved to GitHub.</span>
+    </div>
+  </div>
+
+  <div id="streamControls" class="hidden" style="margin-top:10px">
+    <div class="stream-box">
+      <div class="stream-hdr">
+        <div>
+          <span style="font-weight:700">Main Stream &middot; 2K HD (2304&times;1296)</span>
+          <span class="badge on" style="margin-left:6px">/stream1</span>
+        </div>
+      </div>
+      <div class="stream-url" id="urlMainMask">rtsp://***@.../stream1</div>
+      <div class="row">
+        <a class="btn btn-green btn-xs" id="btnVlcMain" href="#">Open in VLC</a>
+        <button class="btn btn-secondary btn-xs" onclick="copyStream(1)">Copy RTSP URL</button>
+      </div>
+    </div>
+
+    <div class="stream-box">
+      <div class="stream-hdr">
+        <div>
+          <span style="font-weight:700">Sub Stream &middot; Light SD Bandwidth</span>
+          <span class="badge blue" style="margin-left:6px">/stream2</span>
+        </div>
+      </div>
+      <div class="stream-url" id="urlSubMask">rtsp://***@.../stream2</div>
+      <div class="row">
+        <a class="btn btn-green btn-xs" id="btnVlcSub" href="#">Open in VLC</a>
+        <button class="btn btn-secondary btn-xs" onclick="copyStream(2)">Copy RTSP URL</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:10px">
+      <button class="btn btn-primary btn-full" onclick="downloadM3u()">Download .m3u Playlist (2K + SD for VLC / IINA / PotPlayer)</button>
+    </div>
+
+    <details style="margin-top:10px">
+      <summary>Want live &lt;video&gt; inside Laptop Chrome/Edge with 0% phone load?</summary>
+      <div class="hint">
+        Browsers cannot decode raw <code>rtsp://</code> natively, so run VLC directly or run a tiny local relay on your <b>PC</b> (keeps hotspot phone CPU at 0%):
+      </div>
+      <pre class="code" id="pcHelperCmd">vlc "rtsp://..."</pre>
+    </details>
+  </div>
+</div>
+
+<!-- CONNECTED DEVICES -->
+<div class="card">
+  <div class="card-title">
+    <span>Connected Wi-Fi Clients (<span id="clientCount">0</span>)</span>
+    <button class="btn btn-secondary btn-xs" onclick="refreshStatus(true)">Refresh</button>
+  </div>
+  <div id="clientsList"><div class="hint" style="margin:0">Checking connected clients...</div></div>
+</div>
+
+<!-- BAND MODE & SPLIT SSID -->
+<div class="card">
+  <div class="card-title">Band Mode &amp; Split SSID</div>
+  <div class="modes3">
+    <button class="mode-btn" data-band="dual" onclick="selectBand('dual')">
+      <span class="m-name">Dual-Band</span>
+      <span class="m-desc">2.4 + 5 GHz simultaneously</span>
+    </button>
+    <button class="mode-btn" data-band="5g" onclick="selectBand('5g')">
+      <span class="m-name">5 GHz Only</span>
+      <span class="m-desc">Strict AC/AX speed</span>
+    </button>
+    <button class="mode-btn" data-band="2g" onclick="selectBand('2g')">
+      <span class="m-name">2.4 GHz Only</span>
+      <span class="m-desc">Max range / legacy IoT</span>
+    </button>
+  </div>
+
+  <div class="switch-row" id="splitSwitchRow" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border)">
+    <div>
+      <div class="switch-title">Separate 2.4 GHz &amp; 5 GHz SSIDs</div>
+      <div class="switch-sub">Broadcast custom names per band so you always know which band you're on</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="splitToggle" onchange="onFormChange()">
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div class="field" style="margin-top:12px">
     <label for="ssid2g">
       <span>2.4 GHz SSID</span>
       <span class="cnt" id="cnt2g">0 / 32 bytes</span>
     </label>
-    <input type="text" id="ssid2g" placeholder="Blank = keep Android Hotspot name" oninput="updateCounts()">
+    <input type="text" id="ssid2g" placeholder="Blank = keep Android Hotspot name (recommended for Tapo)" oninput="onFormChange()">
+    <div class="hint">Leave blank to keep Android's base Hotspot name so smart cameras stay connected without re-pairing.</div>
   </div>
   <div class="field">
     <label for="ssid5g">
       <span>5 GHz SSID</span>
       <span class="cnt" id="cnt5g">0 / 32 bytes</span>
     </label>
-    <input type="text" id="ssid5g" placeholder="Blank = auto <Hotspot Name>-5G" oninput="updateCounts()">
+    <input type="text" id="ssid5g" placeholder="Blank = auto <Hotspot Name>-5G" oninput="onFormChange()">
+    <div class="hint">Password &amp; WPA2/WPA3 security stay synced with Android Hotspot settings.</div>
   </div>
-  <div class="hint">
-    Password &amp; WPA2/WPA3 security stay synced automatically with Android Hotspot settings.
-  </div>
-</div>
 
-<div class="card">
-  <div class="switch-row">
+  <div class="switch-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
     <div>
       <div class="switch-title">Keep 5 GHz Always On (Anti-Drop)</div>
       <div class="switch-sub">Prevents Android from turning off 5 GHz after 5 min idle</div>
     </div>
     <label class="toggle">
-      <input type="checkbox" id="keep5g" checked>
+      <input type="checkbox" id="keep5g" checked onchange="onFormChange()">
       <span class="slider"></span>
     </label>
   </div>
 </div>
 
+<!-- PORTAL, NOTIFICATIONS & PIN -->
+<div class="card">
+  <div class="card-title">
+    <span>Router Portal &amp; Notifications</span>
+    <span class="badge off" id="pinBadge">No PIN</span>
+  </div>
+  <div class="switch-row">
+    <div>
+      <div class="switch-title">Enable LAN Router Portal</div>
+      <div class="switch-sub">Serve this page on <code>192.168.1.1</code> / <code>192.168.43.1</code> / <code>router.lan</code> over Wi-Fi</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="portalEn" checked onchange="onFormChange()">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="switch-row">
+    <div>
+      <div class="switch-title">Phone Notification When Hotspot Starts</div>
+      <div class="switch-sub">Shows live Portal URL &amp; detected Tapo C210 IP in Android notification shade</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="notifyEn" checked onchange="onFormChange()">
+      <span class="slider"></span>
+    </label>
+  </div>
+
+  <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+    <div class="field">
+      <label for="portalPinInput">
+        <span>Router Web Portal Admin PIN</span>
+        <span class="cnt" id="pinStateHint">Optional guest lock</span>
+      </label>
+      <div class="row">
+        <input type="password" id="portalPinInput" style="flex:1" placeholder="Enter new PIN (blank = keep current)" oninput="onFormChange()">
+        <button class="btn btn-danger btn-xs hidden" id="btnClearPin" onclick="applySettings(false, 'clear')">Remove PIN</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="actions">
-  <button class="btn btn-primary" id="btnApply" onclick="applySettings(false)">Apply Settings Live</button>
-  <button class="btn btn-secondary" id="btnRestart" onclick="applySettings(true)">Save &amp; Restart Hotspot</button>
+  <button class="btn btn-primary btn-full" id="btnApply" onclick="applySettings(false)">Apply Settings Live</button>
+  <button class="btn btn-secondary btn-full" id="btnRestart" onclick="applySettings(true)">Save &amp; Restart Hotspot</button>
 </div>
 <div class="status-msg" id="statusMsg"></div>
 
+</div><!-- #mainApp -->
+
 <script>
 const HSCTL = "/data/adb/modules/lunaris_dualband_hotspot/bin/hsctl";
+const IS_KSU = (typeof window.ksu !== "undefined" && typeof window.ksu.exec === "function");
+const CREDS_KEY = "kdb_tapo_creds_v1";
 const enc = new TextEncoder();
-let selectedMode = "split";
+
+let selectedBand = "dual";
 let initialMode = "split";
 let dirtyForm = false;
+let lastStatus = null;
 let cbCounter = 0;
 
 function execKsu(cmd) {
   return new Promise((resolve, reject) => {
-    if (typeof window.ksu === "undefined" || typeof window.ksu.exec !== "function") {
-      reject(new Error("KernelSU WebUI bridge unavailable"));
-      return;
-    }
     const cb = "__kdb_cb_" + (++cbCounter);
     window[cb] = (errno, stdout, stderr) => {
       delete window[cb];
       if (errno === 0) resolve(stdout || "");
       else reject(new Error((stderr || stdout || ("exit " + errno)).trim()));
     };
-    try {
-      window.ksu.exec(cmd, "{}", cb);
-    } catch (e) {
-      delete window[cb];
-      reject(e);
-    }
+    try { window.ksu.exec(cmd, "{}", cb); }
+    catch (e) { delete window[cb]; reject(e); }
   });
+}
+
+async function apiJson(path, bodyObj) {
+  const opt = bodyObj !== undefined
+    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(bodyObj) }
+    : { method: "GET" };
+  const res = await fetch(path, opt);
+  const txt = await res.text();
+  let data = {};
+  try { data = JSON.parse(txt); } catch (_) {}
+  if (!res.ok) throw new Error(data.error || ("HTTP " + res.status));
+  return data;
 }
 
 function toHex(str) {
   const bytes = enc.encode(str || "");
   let h = "";
-  for (let i = 0; i < bytes.length; i++) {
-    h += bytes[i].toString(16).padStart(2, "0");
-  }
+  for (let i = 0; i < bytes.length; i++) h += bytes[i].toString(16).padStart(2, "0");
   return h;
 }
-
-function utf8Len(str) {
-  return enc.encode(str || "").length;
-}
+function utf8Len(str) { return enc.encode(str || "").length; }
 
 function setMsg(text, isErr) {
   const el = document.getElementById("statusMsg");
@@ -287,39 +526,224 @@ function setMsg(text, isErr) {
   el.style.color = isErr ? "#f85149" : "#8b949e";
 }
 
-function updateCounts() {
+function toast(msg) {
+  setMsg(msg, false);
+  if (IS_KSU && window.ksu.toast) window.ksu.toast(msg);
+}
+
+function copyText(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.focus();
+  ta.select();
+  try { document.execCommand("copy"); } catch (_) {}
+  document.body.removeChild(ta);
+}
+
+function currentMode() {
+  if (selectedBand === "5g") return "5g";
+  if (selectedBand === "2g") return "2g";
+  return document.getElementById("splitToggle").checked ? "split" : "dual";
+}
+
+function selectBand(b) {
   dirtyForm = true;
+  selectedBand = b;
+  document.querySelectorAll(".mode-btn").forEach(el => {
+    el.classList.toggle("active", el.getAttribute("data-band") === b);
+  });
+  updateFieldLocks();
+}
+
+function onFormChange() {
+  dirtyForm = true;
+  updateCounts();
+  updateFieldLocks();
+}
+
+function updateCounts() {
   for (const [id, cid] of [["ssid2g", "cnt2g"], ["ssid5g", "cnt5g"]]) {
-    const val = document.getElementById(id).value;
-    const len = utf8Len(val);
+    const len = utf8Len(document.getElementById(id).value);
     const ce = document.getElementById(cid);
     ce.textContent = len + " / 32 bytes";
     ce.className = len > 32 ? "cnt over" : "cnt";
   }
-  updateFieldLocks();
 }
 
 function updateFieldLocks() {
+  const m = currentMode();
+  const splitCb = document.getElementById("splitToggle");
+  splitCb.disabled = (selectedBand !== "dual");
+  document.getElementById("splitSwitchRow").style.opacity = (selectedBand === "dual") ? "1" : ".5";
+
   const s2 = document.getElementById("ssid2g");
   const s5 = document.getElementById("ssid5g");
-  s2.disabled = (selectedMode === "dual" || selectedMode === "5g");
-  s5.disabled = (selectedMode === "dual" || selectedMode === "2g");
-  s5.placeholder = selectedMode === "5g"
-    ? "Blank = use Android Hotspot name"
-    : "Blank = auto <Hotspot Name>-5G";
-  const banner = document.getElementById("restartBanner");
-  const bandChanged = (selectedMode !== initialMode) &&
-    !(["split", "dual"].includes(selectedMode) && ["split", "dual"].includes(initialMode));
-  banner.className = bandChanged ? "banner show" : "banner";
+  s2.disabled = (m === "dual" || m === "5g");
+  s5.disabled = (m === "dual" || m === "2g");
+  s5.placeholder = (m === "5g") ? "Blank = use Android Hotspot name" : "Blank = auto <Hotspot Name>-5G";
+
+  const wasSingle = (initialMode === "5g" || initialMode === "2g");
+  const nowSingle = (m === "5g" || m === "2g");
+  const bandChanged = (m !== initialMode) && (wasSingle || nowSingle);
+  document.getElementById("restartBanner").className = bandChanged ? "banner show" : "banner";
 }
 
-function selectMode(m) {
-  dirtyForm = true;
-  selectedMode = m;
-  document.querySelectorAll(".mode-btn").forEach(b => {
-    b.classList.toggle("active", b.getAttribute("data-mode") === m);
-  });
-  updateFieldLocks();
+/* --- Tapo C210 LocalStorage Credentials & Choice-A URL Builder --- */
+
+function loadCreds() {
+  try {
+    const raw = localStorage.getItem(CREDS_KEY);
+    if (!raw) return null;
+    const obj = JSON.parse(raw);
+    return (obj && obj.user && obj.pass) ? obj : null;
+  } catch (_) { return null; }
+}
+
+function togglePwVis() {
+  const el = document.getElementById("tapoPass");
+  const btn = el.nextElementSibling;
+  el.type = (el.type === "password") ? "text" : "password";
+  btn.textContent = (el.type === "password") ? "Show" : "Hide";
+}
+
+function toggleCredsEditor(show) {
+  const ed = document.getElementById("credsEditor");
+  const sr = document.getElementById("credsSummaryRow");
+  const c = loadCreds();
+  if (show || !c) {
+    ed.classList.remove("hidden");
+    if (c) {
+      document.getElementById("tapoUser").value = c.user;
+      document.getElementById("tapoPass").value = c.pass;
+    }
+  } else {
+    ed.classList.add("hidden");
+  }
+  sr.classList.toggle("hidden", !c);
+  if (c) document.getElementById("credsUserLabel").textContent = "Username: " + c.user + " (browser-only localStorage)";
+}
+
+function saveTapoCreds() {
+  const user = document.getElementById("tapoUser").value.trim();
+  const pass = document.getElementById("tapoPass").value;
+  if (!user || !pass) { toast("Enter both Camera Username & Password."); return; }
+  localStorage.setItem(CREDS_KEY, JSON.stringify({ user, pass }));
+  toggleCredsEditor(false);
+  renderTapoStreams();
+  toast("Tapo credentials saved in this browser only.");
+}
+
+function clearTapoCreds() {
+  localStorage.removeItem(CREDS_KEY);
+  document.getElementById("tapoUser").value = "";
+  document.getElementById("tapoPass").value = "";
+  toggleCredsEditor(true);
+  renderTapoStreams();
+  toast("Saved camera credentials removed from this browser.");
+}
+
+function activeCamIp() {
+  const manual = document.getElementById("camIpOverride").value.trim();
+  if (manual) return manual;
+  return (lastStatus && lastStatus.tapo_ip) ? lastStatus.tapo_ip : "";
+}
+
+function buildRtspUrl(streamNum, masked) {
+  const ip = activeCamIp();
+  const c = loadCreds();
+  if (!ip || !c) return "";
+  if (masked) return "rtsp://" + c.user + ":••••••@" + ip + ":554/stream" + streamNum;
+  return "rtsp://" + encodeURIComponent(c.user) + ":" + encodeURIComponent(c.pass) + "@" + ip + ":554/stream" + streamNum;
+}
+
+function renderTapoStreams() {
+  const autoIp = (lastStatus && lastStatus.tapo_ip) ? lastStatus.tapo_ip : "";
+  const manual = document.getElementById("camIpOverride").value.trim();
+  const ip = manual || autoIp;
+  const ipBadge = document.getElementById("camIpBadge");
+  ipBadge.textContent = manual ? "Manual" : (autoIp ? "Auto 2.4G :554" : "Not found");
+
+  const camEl = document.getElementById("camIpText");
+  const camLbl = document.getElementById("camLabel");
+  if (ip) {
+    camEl.textContent = ip;
+    camEl.style.color = "#3fb950";
+    camLbl.textContent = manual ? "Using manual Camera IP" : "Auto-detected 2.4 GHz RTSP :554";
+  } else {
+    camEl.textContent = "Not detected";
+    camEl.style.color = "#8b949e";
+    camLbl.textContent = "Connect Tapo C210 to 2.4 GHz & click Scan LAN";
+  }
+
+  const c = loadCreds();
+  const box = document.getElementById("streamControls");
+  if (!ip || !c) {
+    box.classList.add("hidden");
+    return;
+  }
+  box.classList.remove("hidden");
+
+  const u1Real = buildRtspUrl(1, false);
+  const u2Real = buildRtspUrl(2, false);
+  document.getElementById("urlMainMask").textContent = buildRtspUrl(1, true);
+  document.getElementById("urlSubMask").textContent = buildRtspUrl(2, true);
+  document.getElementById("btnVlcMain").href = "vlc://" + u1Real;
+  document.getElementById("btnVlcSub").href = "vlc://" + u2Real;
+  document.getElementById("pcHelperCmd").textContent =
+    "# 0% Phone Load — run on Linux/Mac/Win PC:\n" +
+    "vlc \"" + buildRtspUrl(1, true) + "\"\n" +
+    "# Or in-browser on PC via go2rtc:\n" +
+    "# streams: { tapo_2k: \"" + buildRtspUrl(1, true) + "\" }";
+}
+
+function copyStream(num) {
+  const u = buildRtspUrl(num, false);
+  if (!u) return;
+  copyText(u).then(() => toast("Copied RTSP stream" + num + " URL to clipboard!"));
+}
+
+function downloadM3u() {
+  const u1 = buildRtspUrl(1, false);
+  const u2 = buildRtspUrl(2, false);
+  if (!u1) return;
+  const content =
+    "#EXTM3U\n" +
+    "#EXTINF:-1,Tapo C210 - 2K Main (2304x1296)\n" + u1 + "\n" +
+    "#EXTINF:-1,Tapo C210 - SD Sub (Light)\n" + u2 + "\n";
+  const blob = new Blob([content], { type: "audio/x-mpegurl" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "tapo-c210.m3u";
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); document.body.removeChild(a); }, 500);
+}
+
+/* --- Status & Clients Rendering --- */
+
+function fmtBytes(n) {
+  if (!n) return "0 B";
+  if (n < 1024) return n + " B";
+  if (n < 1048576) return (n / 1024).toFixed(1) + " KB";
+  if (n < 1073741824) return (n / 1048576).toFixed(1) + " MB";
+  return (n / 1073741824).toFixed(2) + " GB";
+}
+
+function fmtDur(sec) {
+  if (!sec || sec < 0) return "0s";
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return h + "h " + m + "m";
+  if (m > 0) return m + "m " + s + "s";
+  return s + "s";
 }
 
 function renderIfaceCard(cardId, stateId, ssidId, metaId, info, label) {
@@ -332,9 +756,7 @@ function renderIfaceCard(cardId, stateId, ssidId, metaId, info, label) {
     badge.className = "badge off";
     badge.textContent = info && info.sock ? "DISABLED" : "OFF";
     ssid.textContent = "\u2014";
-    meta.textContent = info && info.sock
-      ? (info.iface + " idle/stopped")
-      : (label + " interface inactive");
+    meta.textContent = info && info.sock ? (info.iface + " idle/stopped") : (label + " inactive");
     return;
   }
   card.classList.add("up");
@@ -345,24 +767,101 @@ function renderIfaceCard(cardId, stateId, ssidId, metaId, info, label) {
     info.bw + " MHz) \u00b7 " + info.clients + (info.clients === 1 ? " client" : " clients");
 }
 
+function renderClients(clients) {
+  const el = document.getElementById("clientsList");
+  document.getElementById("clientCount").textContent = clients.length;
+  if (!clients.length) {
+    el.innerHTML = '<div class="hint" style="margin:0">No devices currently connected to hotspot.</div>';
+    return;
+  }
+  el.innerHTML = "";
+  for (const c of clients) {
+    const row = document.createElement("div");
+    row.className = "client-row" + (c.is_camera ? " cam" : "");
+
+    const left = document.createElement("div");
+    const top = document.createElement("div");
+    top.style.fontWeight = "700";
+    top.textContent = (c.ip || "(pending IP)") + " ";
+    const bBand = document.createElement("span");
+    bBand.className = "badge " + (c.band === "5G" ? "blue" : "warn");
+    bBand.textContent = c.band;
+    top.appendChild(bBand);
+
+    if (c.is_camera) {
+      const bCam = document.createElement("span");
+      bCam.className = "badge on";
+      bCam.style.marginLeft = "5px";
+      bCam.textContent = "RTSP :554";
+      top.appendChild(bCam);
+    }
+
+    const sub = document.createElement("div");
+    sub.className = "rb-meta";
+    sub.textContent = c.vendor + " \u00b7 " + c.mac +
+      (c.tx_rate ? (" \u00b7 " + c.tx_rate) : "") +
+      " \u00b7 up " + fmtDur(c.connected_sec) +
+      " \u00b7 \u2193" + fmtBytes(c.tx_bytes) + " \u2191" + fmtBytes(c.rx_bytes);
+
+    left.appendChild(top);
+    left.appendChild(sub);
+    row.appendChild(left);
+
+    if (c.ip) {
+      const btn = document.createElement("button");
+      btn.className = "btn btn-secondary btn-xs";
+      btn.textContent = c.is_camera ? "Select Cam" : "Use IP";
+      btn.onclick = () => {
+        document.getElementById("camIpOverride").value = c.ip;
+        renderTapoStreams();
+        toast("Selected IP " + c.ip + " in Tapo viewer.");
+      };
+      row.appendChild(btn);
+    }
+    el.appendChild(row);
+  }
+}
+
 function renderStatus(data) {
+  if (data.locked && !IS_KSU) {
+    document.getElementById("lockCard").classList.remove("hidden");
+    document.getElementById("mainApp").classList.add("hidden");
+    document.getElementById("btnLogout").classList.add("hidden");
+    document.getElementById("overallDot").className = "dot";
+    document.getElementById("overallText").textContent = "Locked";
+    return;
+  }
+
+  document.getElementById("lockCard").classList.add("hidden");
+  document.getElementById("mainApp").classList.remove("hidden");
+  document.getElementById("btnLogout").classList.toggle("hidden", IS_KSU || !data.pin_enabled);
+  lastStatus = data;
+
+  document.getElementById("subHdr").textContent =
+    (IS_KSU ? "KernelSU WebUI" : ("Router Portal \u00b7 " + (data.gateway_ip || "LAN"))) + " \u00b7 v3.0";
+
   initialMode = data.mode || "split";
   if (!dirtyForm) {
-    selectedMode = initialMode;
+    selectedBand = (initialMode === "5g" || initialMode === "2g") ? initialMode : "dual";
     document.querySelectorAll(".mode-btn").forEach(b => {
-      b.classList.toggle("active", b.getAttribute("data-mode") === selectedMode);
+      b.classList.toggle("active", b.getAttribute("data-band") === selectedBand);
     });
+    document.getElementById("splitToggle").checked = (initialMode === "split");
     document.getElementById("ssid2g").value = data.ssid_2g || "";
     document.getElementById("ssid5g").value = data.ssid_5g || "";
     document.getElementById("keep5g").checked = !!data.keep_5g;
+    document.getElementById("portalEn").checked = !!data.portal_en;
+    document.getElementById("notifyEn").checked = !!data.notify_en;
+    document.getElementById("portalPinInput").value = "";
+    updateCounts();
     updateFieldLocks();
-    for (const [id, cid] of [["ssid2g", "cnt2g"], ["ssid5g", "cnt5g"]]) {
-      const len = utf8Len(document.getElementById(id).value);
-      const ce = document.getElementById(cid);
-      ce.textContent = len + " / 32 bytes";
-      ce.className = len > 32 ? "cnt over" : "cnt";
-    }
   }
+
+  const pb = document.getElementById("pinBadge");
+  pb.className = "badge " + (data.pin_enabled ? "on" : "off");
+  pb.textContent = data.pin_enabled ? "PIN Active" : "No PIN";
+  document.getElementById("btnClearPin").classList.toggle("hidden", !data.pin_enabled);
+  document.getElementById("pinStateHint").textContent = data.pin_enabled ? "PIN set (blank = keep)" : "Unprotected on LAN";
 
   let r2 = null, r5 = null;
   for (const inf of (data.ifaces || [])) {
@@ -371,74 +870,134 @@ function renderStatus(data) {
     else if (inf.iface === "wlan3" && !r5) r5 = inf;
     else if (inf.iface === "wlan2" && !r2) r2 = inf;
   }
-
   renderIfaceCard("card2g", "b2gState", "b2gSsid", "b2gMeta", r2, "2.4 GHz");
   renderIfaceCard("card5g", "b5gState", "b5gSsid", "b5gMeta", r5, "5 GHz");
 
   const dot = document.getElementById("overallDot");
   const txt = document.getElementById("overallText");
-  if (r2 && r2.up && r5 && r5.up) {
-    dot.className = "dot on"; txt.textContent = "Dual-Band UP";
-  } else if (r5 && r5.up) {
-    dot.className = "dot on"; txt.textContent = "5 GHz UP";
-  } else if (r2 && r2.up) {
-    dot.className = "dot on"; txt.textContent = "2.4 GHz UP";
-  } else {
-    dot.className = "dot off"; txt.textContent = "Hotspot OFF";
-  }
+  if (r2 && r2.up && r5 && r5.up) { dot.className = "dot on"; txt.textContent = "Dual-Band UP"; }
+  else if (r5 && r5.up) { dot.className = "dot on"; txt.textContent = "5 GHz UP"; }
+  else if (r2 && r2.up) { dot.className = "dot on"; txt.textContent = "2.4 GHz UP"; }
+  else { dot.className = "dot off"; txt.textContent = "Hotspot OFF"; }
 
   const badges = [];
-  if (data.bridge) badges.push("ap_br_wlan2");
-  badges.push(data.daemon ? "watcher OK" : "watcher OFF");
+  if (data.gateway_ip) badges.push("GW " + data.gateway_ip);
+  badges.push(data.daemon ? "daemon OK" : "daemon OFF");
   document.getElementById("metaBadges").textContent = badges.join(" \u00b7 ");
+
+  const urlBar = document.getElementById("urlBar");
+  const urls = data.portal_urls || [];
+  if (urls.length > 0) {
+    urlBar.classList.remove("hidden");
+    urlBar.innerHTML = '<span class="hint" style="margin:0;font-weight:600">Portal URLs:</span>';
+    for (const u of urls) {
+      const a = document.createElement("button");
+      a.className = "url-chip";
+      a.textContent = u.replace("http://", "");
+      a.title = "Copy " + u;
+      a.onclick = () => copyText(u).then(() => toast("Copied " + u));
+      urlBar.appendChild(a);
+    }
+  } else {
+    urlBar.classList.add("hidden");
+  }
+
+  renderClients(data.clients || []);
+  renderTapoStreams();
 }
 
-async function refreshStatus() {
+async function refreshStatus(forceScan) {
   try {
-    const raw = await execKsu(HSCTL + " status");
-    const data = JSON.parse(raw.trim());
+    let data;
+    if (IS_KSU) {
+      const raw = await execKsu(HSCTL + (forceScan ? " status --scan" : " status"));
+      data = JSON.parse(raw.trim());
+    } else {
+      data = await apiJson(forceScan ? "/api/scan" : "/api/status", forceScan ? {} : undefined);
+    }
     renderStatus(data);
   } catch (e) {
-    setMsg("Status error: " + e.message, true);
+    setMsg("Status refresh: " + e.message, true);
   }
 }
 
-async function applySettings(doRestart) {
+async function doLogin() {
+  const pin = document.getElementById("loginPin").value;
+  const lm = document.getElementById("loginMsg");
+  lm.textContent = "Unlocking...";
+  try {
+    await apiJson("/api/login", { pin });
+    document.getElementById("loginPin").value = "";
+    lm.textContent = "";
+    await refreshStatus(true);
+  } catch (e) {
+    lm.textContent = e.message;
+    lm.style.color = "#f85149";
+  }
+}
+
+async function doLogout() {
+  try { await apiJson("/api/logout", {}); } catch (_) {}
+  await refreshStatus(false);
+}
+
+async function applySettings(doRestart, forcedPinAction) {
+  const mode = currentMode();
   const s2 = document.getElementById("ssid2g").value.trim();
   const s5 = document.getElementById("ssid5g").value.trim();
-  const k5 = document.getElementById("keep5g").checked ? "1" : "0";
+  const k5 = document.getElementById("keep5g").checked;
+  const portalEn = document.getElementById("portalEn").checked;
+  const notifyEn = document.getElementById("notifyEn").checked;
+  const newPin = document.getElementById("portalPinInput").value.trim();
+
   if (utf8Len(s2) > 32 || utf8Len(s5) > 32) {
     setMsg("SSID must be 32 UTF-8 bytes or fewer.", true);
     return;
   }
+
+  let pinAction = forcedPinAction || (newPin ? "set" : "keep");
   const b1 = document.getElementById("btnApply");
   const b2 = document.getElementById("btnRestart");
   b1.disabled = true; b2.disabled = true;
   setMsg(doRestart ? "Applying & restarting hotspot..." : "Applying settings live...", false);
+
   try {
-    const cmd = HSCTL + " set-hex " + selectedMode + " " + k5 + " " +
-      (toHex(s2) || "\"\"") + " " + (toHex(s5) || "\"\"") + (doRestart ? " --restart" : "");
-    await execKsu(cmd);
-    // Ensure background watcher daemon is running (self-daemonizes with /dev/null stdio)
-    await execKsu(HSCTL + " daemon --bg");
-    dirtyForm = false;
-    await refreshStatus();
-    const note = doRestart
-      ? "Hotspot restarted & synced."
-      : (["split", "dual"].includes(selectedMode) === ["split", "dual"].includes(initialMode)
-          ? "Applied live!"
-          : "Saved! Tap Save & Restart Hotspot to switch active band.");
-    setMsg(note, false);
-    if (window.ksu && window.ksu.toast) window.ksu.toast(note);
+    if (IS_KSU) {
+      await execKsu(HSCTL + " portal-set " + (portalEn ? "1" : "0") + " " + (notifyEn ? "1" : "0") +
+        " " + pinAction + " " + (toHex(newPin) || "\"\""));
+      await execKsu(HSCTL + " set-hex " + mode + " " + (k5 ? "1" : "0") + " " +
+        (toHex(s2) || "\"\"") + " " + (toHex(s5) || "\"\"") + (doRestart ? " --restart" : ""));
+      await execKsu(HSCTL + " daemon --bg");
+      if (notifyEn) await execKsu(HSCTL + " notify");
+      dirtyForm = false;
+      await refreshStatus(false);
+    } else {
+      const data = await apiJson("/api/apply", {
+        mode, ssid_2g: s2, ssid_5g: s5, keep_5g: k5,
+        portal_en: portalEn, notify_en: notifyEn,
+        pin_action: pinAction, portal_pin: newPin,
+        restart: !!doRestart
+      });
+      dirtyForm = false;
+      renderStatus(data);
+    }
+    toast(forcedPinAction === "clear" ? "Portal PIN removed." : (doRestart ? "Hotspot restarted & synced." : "Applied live!"));
   } catch (e) {
-    setMsg("Apply failed: " + e.message, true);
+    if (doRestart && !IS_KSU) {
+      dirtyForm = false;
+      setMsg("Hotspot restarting... waiting for Wi-Fi reconnect.", false);
+      setTimeout(() => refreshStatus(true), 4500);
+    } else {
+      setMsg("Apply failed: " + e.message, true);
+    }
   } finally {
     b1.disabled = false; b2.disabled = false;
   }
 }
 
-refreshStatus();
-setInterval(refreshStatus, 5000);
+toggleCredsEditor(false);
+refreshStatus(false);
+setInterval(() => refreshStatus(false), 5000);
 </script>
 </body>
 </html>
