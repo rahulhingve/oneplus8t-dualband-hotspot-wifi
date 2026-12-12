@@ -197,7 +197,7 @@
 <div class="header">
   <div>
     <div class="title">OnePlus 8T Pocket Router</div>
-    <div class="subtitle" id="subHdr">kebab &middot; Dual-Band + Tapo C210 &middot; v3.1</div>
+    <div class="subtitle" id="subHdr">kebab &middot; Dual-Band + Tapo C210 &middot; v3.2</div>
   </div>
   <div class="hdr-right">
     <button class="pill btn-sm hidden" id="btnLogout" onclick="doLogout()">Lock</button>
@@ -885,7 +885,7 @@ function renderStatus(data) {
   lastStatus = data;
 
   document.getElementById("subHdr").textContent =
-    (IS_KSU ? "KernelSU WebUI" : ("Router Portal \u00b7 " + (data.gateway_ip || "LAN"))) + " \u00b7 v3.1";
+    (IS_KSU ? "KernelSU WebUI" : ("Router Portal \u00b7 " + (data.gateway_ip || "LAN"))) + " \u00b7 v3.2";
 
   initialMode = data.mode || "split";
   if (!dirtyForm) {

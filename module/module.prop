@@ -1,6 +1,6 @@
 id=lunaris_dualband_hotspot
 name=OnePlus 8T Dual-Band Bridged Hotspot (Lunaris)
-version=v3.1
-versionCode=310
+version=v3.2
+versionCode=320
 author=Rahul
 description=Dual-Band (2.4 + 5 GHz) Bridged SoftAP on OnePlus 8T (kebab) with auto-hotspot on boot, off-mode-charge power-on toggle, LAN Router Portal (192.168.1.1 / 192.168.43.1 / router.lan), and Tapo C210 VLC/mpv viewer.

@@ -106,7 +106,7 @@ refresh_softap_capability() {
 }
 
 : > "$LOGFILE"
-log "Starting dual-band SoftAP + Router Portal setup (v3.1)..."
+log "Starting dual-band SoftAP + Router Portal setup (v3.2)..."
 
 if [ ! -f "$CFG_FILE" ]; then
   cat > "$CFG_FILE" << 'EOF'

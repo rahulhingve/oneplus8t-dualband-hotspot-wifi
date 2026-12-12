@@ -45,6 +45,6 @@ else
   ui_print "- No KSU metamodule detected; service.sh root fallback will apply configs at boot."
 fi
 
-ui_print "- Installed OnePlus 8T Pocket Router (v3.1)"
+ui_print "- Installed OnePlus 8T Pocket Router (v3.2)"
 ui_print "- Includes: auto-hotspot on boot, off-mode-charge autoboot toggle, LAN Portal, Tapo C210 VLC/mpv!"
 ui_print "- Reboot to activate updated binaries + auto-hotspot boot service."

@@ -3,11 +3,11 @@
 Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** on **OnePlus 8T (`kebab`)** running **Lunaris AOSP (Android 16 / SDK 36)** via KernelSU — plus a **zero-bloat LAN Router Portal** (`http://192.168.1.1` / `http://192.168.43.1` / `http://router.lan`), **auto-hotspot on boot**, **auto-power-on on charger plug (`off-mode-charge`)**, **Android status-bar URL notifications**, and **auto-detected zero-load Tapo C210 RTSP controls (`VLC` + `mpv` + `.m3u`)**.
 
 > [!NOTE]
-> Latest release: **`v3.1`** — adds low-latency **`mpv` RTSP commands** alongside VLC/`.m3u`, **automatic Dual-Band Hotspot startup on every boot/reboot** (`auto_hotspot=1`), and an in-app **`devinfo` off-mode-charge toggle** (identical to `fastboot oem off-mode-charge 0`) so plugging a powered-off phone into a charger boots Android & your hotspot automatically.
+> Latest release: **`v3.2`** — fixes **`router.lan` resolution on dual-stack IPv6+IPv4 hotspots** (such as Jio 5G) via `ip6tables` `TPROXY` (`[::]:8054`) + raw `:53` UDP responses alongside IPv4 `:8053`, adds phone-local `OUTPUT` DNS redirect, TCP `:53` instant reset, and a 10s NAT rule watchdog in `hsctl` across boot/`netd` resets (building on `v3.1` `mpv` RTSP commands, boot auto-hotspot, and `devinfo` off-mode-charge toggle).
 
 ---
 
-## Features (`v3.1`)
+## Features (`v3.2`)
 
 ### 1. Dual-Band Bridged SoftAP & Anti-Drop
 - **Concurrent Dual-Band Bridged SoftAP (`ap_br_wlan2`)**: Runs `wlan2` (2.4 GHz) and `wlan3` (5 GHz, up to 80 MHz Wi-Fi 6 / `802.11ax`) bridged simultaneously so both 2.4 GHz smart home / CCTV cameras and 5 GHz phones/laptops share internet cleanly.
@@ -24,7 +24,7 @@ Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** 
   - Redirects `-i ap_br_wlan2` only via `iptables -t nat KDB_PORTAL` so connected Wi-Fi devices can manage the hotspot at:
     - **`http://192.168.43.1`**
     - **`http://192.168.1.1`** *(enabled automatically whenever upstream doesn't route `192.168.1.0/24`)*
-    - **`http://router.lan`** / **`http://hotspot.lan`** *(kernel `xt_string` selective UDP `:53` redirect to `hsctl` mini-DNS `8053`; all other DNS queries go directly to `dnsmasq` untouched)*
+    - **`http://router.lan`** / **`http://hotspot.lan`** *(IPv4 `KDB_PORTAL` UDP `:8053` + IPv6 `TPROXY` `KDB_PORTAL6` `[::]:8054`, phone-local `OUTPUT` DNS redirect, TCP `:53` instant reset, and 10s `netd` NAT watchdog; all other DNS queries go directly to `dnsmasq` untouched)*
     - **`http://<gateway_ip>`** *(e.g. `http://10.x.x.x`)*
 - **Strict LAN Isolation**: Portal sockets verify incoming connections belong only to `127.0.0.1` or `ap_br_wlan2`'s current subnet — never exposed on mobile data (`rmnet`) or upstream Wi-Fi (`wlan0`), and never hijacks OS captive-portal probes (`/generate_204`).
 - **Optional Admin PIN Lock**: Set a Portal PIN in WebUI / Router Portal (`/data/adb/dualband_hotspot.conf`, mode `0600`) to require cookie-authenticated login (`HttpOnly` session + brute-force cooldown) before viewing clients or modifying Wi-Fi settings over LAN.
@@ -47,7 +47,7 @@ Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** 
 oneplus8t-dualband-hotspot-wifi/
 ├── README.md
 ├── LICENSE
-├── ksu_lunaris_dualband_hotspot.zip               # Prebuilt flashable KernelSU zip (v3.1)
+├── ksu_lunaris_dualband_hotspot.zip               # Prebuilt flashable KernelSU zip (v3.2)
 ├── overlay-src/
 │   ├── AndroidManifest.xml                        # RRO targeting com.android.wifi.resources (SDK 36)
 │   └── res/values/config.xml                      # Dual-band, anti-drop, non-DFS channels & no-append flags

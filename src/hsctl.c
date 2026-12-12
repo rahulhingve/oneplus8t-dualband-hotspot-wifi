@@ -31,14 +31,26 @@ typedef __UINT64_TYPE__ uint64_t;
 
 #define AF_UNIX 1
 #define AF_INET 2
+#define AF_INET6 10
 #define SOCK_STREAM 1
 #define SOCK_DGRAM 2
+#define SOCK_RAW 3
 #define SOCK_NONBLOCK 04000
 #define SOCK_CLOEXEC 02000000
 
+#define IPPROTO_UDP 17
 #define SOL_SOCKET 1
+#define SOL_IPV6 41
 #define SO_REUSEADDR 2
 #define SO_ERROR 4
+#define SO_MARK 36
+#define IPV6_CHECKSUM 7
+#define IPV6_V6ONLY 26
+#define IPV6_RECVPKTINFO 49
+#define IPV6_PKTINFO 50
+#define IPV6_ORIGDSTADDR 74
+#define IPV6_RECVORIGDSTADDR 74
+#define IPV6_TRANSPARENT 75
 #define MSG_NOSIGNAL 0x4000
 
 #define F_GETFL 3
@@ -69,6 +81,7 @@ typedef __UINT64_TYPE__ uint64_t;
 
 #define SIOCGIFADDR 0x8915
 #define SIOCGIFNETMASK 0x891b
+#define SIOCGIFINDEX 0x8933
 
 #define IN_MOVED_TO 0x00000080U
 #define IN_CREATE 0x00000100U
@@ -116,6 +129,8 @@ typedef __UINT64_TYPE__ uint64_t;
 #define SYS_recvfrom 207
 #define SYS_setsockopt 208
 #define SYS_getsockopt 209
+#define SYS_sendmsg 211
+#define SYS_recvmsg 212
 #define SYS_munmap 215
 #define SYS_clone 220
 #define SYS_execve 221
@@ -135,6 +150,7 @@ typedef __UINT64_TYPE__ uint64_t;
 #define WEB_HTML_PATH "/data/adb/modules/lunaris_dualband_hotspot/webroot/index.html"
 #define PORTAL_PORT 8080
 #define DNS_PORT 8053
+#define DNS6_PORT 8054
 
 struct sockaddr_un {
     uint16_t sun_family;
@@ -152,10 +168,51 @@ struct sockaddr_in {
     uint8_t sin_zero[8];
 };
 
+struct in6_addr {
+    uint8_t s6_addr[16];
+};
+
+struct sockaddr_in6 {
+    uint16_t sin6_family;
+    uint16_t sin6_port;
+    uint32_t sin6_flowinfo;
+    struct in6_addr sin6_addr;
+    uint32_t sin6_scope_id;
+};
+
+struct in6_pktinfo {
+    struct in6_addr ipi6_addr;
+    int32_t ipi6_ifindex;
+};
+
+struct iovec {
+    void *iov_base;
+    size_t iov_len;
+};
+
+struct msghdr {
+    void *msg_name;
+    int32_t msg_namelen;
+    int32_t _pad0;
+    struct iovec *msg_iov;
+    size_t msg_iovlen;
+    void *msg_control;
+    size_t msg_controllen;
+    uint32_t msg_flags;
+    uint32_t _pad1;
+};
+
+struct cmsghdr {
+    size_t cmsg_len;
+    int32_t cmsg_level;
+    int32_t cmsg_type;
+};
+
 struct ifreq {
     char ifr_name[16];
     union {
         struct sockaddr_in ifr_addr;
+        int32_t ifr_ifindex;
         uint8_t raw[24];
     };
 };
@@ -609,6 +666,17 @@ static int get_iface_ipv4(const char *iface, uint32_t *ip_net, uint32_t *mask_ne
     }
     sc6(SYS_close, fd, 0, 0, 0, 0, 0);
     return 0;
+}
+
+static int get_iface_ifindex(const char *iface) {
+    int fd = (int)sc6(SYS_socket, AF_INET, SOCK_DGRAM, 0, 0, 0, 0);
+    if (fd < 0) return -1;
+    struct ifreq ifr;
+    s_zero(&ifr, sizeof(ifr));
+    s_cpy(ifr.ifr_name, iface, sizeof(ifr.ifr_name));
+    int rc = (sc6(SYS_ioctl, fd, SIOCGIFINDEX, (long)&ifr, 0, 0, 0) < 0) ? -1 : ifr.ifr_ifindex;
+    sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+    return rc;
 }
 
 /* Check /proc/net/route so 192.168.1.1 / 192.168.43.1 portal alias never conflicts with upstream. */
@@ -1550,6 +1618,8 @@ static void refresh_clients(struct client_info *out, int *out_count, int force_p
 
 static int g_alias_1_1_active = 0;
 static int g_alias_43_1_active = 0;
+static uint32_t g_nat_br_ip = 0;
+static int64_t g_last_nat_chk_ms = 0;
 static char g_last_notified_ip[20] = "";
 static char g_last_notified_cam[20] = "";
 static char g_last_notified_mode[16] = "";
@@ -1561,6 +1631,12 @@ static void ipt_run(char *const argv[]) { run_exec(0, argv); }
 
 static int ipt_check(char *const argv[]) { return run_exec(0, argv) == 0; }
 
+static const char *const g_portal_dns_hex[3] = {
+    "|06|router|03|lan|00|",
+    "|07|hotspot|03|lan|00|",
+    "|02|hs|03|lan|00|"
+};
+
 static void teardown_portal_nat(void) {
     char *del_pre[] = {"/system/bin/iptables", "-t", "nat", "-D", "PREROUTING",
                        "-i", "ap_br_wlan2", "-j", "KDB_PORTAL", NULL};
@@ -1571,8 +1647,62 @@ static void teardown_portal_nat(void) {
     char *del_k[] = {"/system/bin/iptables", "-t", "nat", "-X", "KDB_PORTAL", NULL};
     ipt_run(flush_k);
     ipt_run(del_k);
+
+    char *del_lo[] = {"/system/bin/iptables", "-t", "nat", "-D", "OUTPUT", "-j", "KDB_PORTAL_LO", NULL};
+    for (int i = 0; i < 4; i++) {
+        if (run_exec(0, del_lo) != 0) break;
+    }
+    char *fl_lo[] = {"/system/bin/iptables", "-t", "nat", "-F", "KDB_PORTAL_LO", NULL};
+    char *dl_lo[] = {"/system/bin/iptables", "-t", "nat", "-X", "KDB_PORTAL_LO", NULL};
+    ipt_run(fl_lo);
+    ipt_run(dl_lo);
+
+    char *del_in_lo[] = {"/system/bin/iptables", "-D", "INPUT", "-i", "lo",
+                         "-p", "udp", "--dport", "8053", "-j", "ACCEPT", NULL};
+    char *del_in_wan[] = {"/system/bin/iptables", "-D", "INPUT", "!", "-i", "ap_br_wlan2",
+                          "-p", "udp", "--dport", "8053", "-j", "DROP", NULL};
+    ipt_run(del_in_lo);
+    ipt_run(del_in_wan);
+
+    /* IPv6 TPROXY + filter cleanup */
+    char *del_pre6[] = {"/system/bin/ip6tables", "-t", "mangle", "-D", "PREROUTING",
+                        "-i", "ap_br_wlan2", "-j", "KDB_PORTAL6", NULL};
+    for (int i = 0; i < 4; i++) {
+        if (run_exec(0, del_pre6) != 0) break;
+    }
+    char *fl_k6[] = {"/system/bin/ip6tables", "-t", "mangle", "-F", "KDB_PORTAL6", NULL};
+    char *dl_k6[] = {"/system/bin/ip6tables", "-t", "mangle", "-X", "KDB_PORTAL6", NULL};
+    ipt_run(fl_k6);
+    ipt_run(dl_k6);
+
+    char *del_in6[] = {"/system/bin/ip6tables", "-D", "INPUT", "-j", "KDB_PORTAL6_F", NULL};
+    for (int i = 0; i < 4; i++) {
+        if (run_exec(0, del_in6) != 0) break;
+    }
+    char *fl_in6[] = {"/system/bin/ip6tables", "-F", "KDB_PORTAL6_F", NULL};
+    char *dl_in6[] = {"/system/bin/ip6tables", "-X", "KDB_PORTAL6_F", NULL};
+    ipt_run(fl_in6);
+    ipt_run(dl_in6);
+
+    char *del_out6[] = {"/system/bin/ip6tables", "-D", "OUTPUT", "-j", "KDB_PORTAL6_OUT", NULL};
+    for (int i = 0; i < 4; i++) {
+        if (run_exec(0, del_out6) != 0) break;
+    }
+    char *fl_out6[] = {"/system/bin/ip6tables", "-F", "KDB_PORTAL6_OUT", NULL};
+    char *dl_out6[] = {"/system/bin/ip6tables", "-X", "KDB_PORTAL6_OUT", NULL};
+    ipt_run(fl_out6);
+    ipt_run(dl_out6);
+
+    char *r_del[] = {"/system/bin/ip", "-6", "rule", "del", "pref", "100",
+                     "fwmark", "0x200000/0x200000", "lookup", "100", NULL};
+    char *rt_del[] = {"/system/bin/ip", "-6", "route", "del", "local", "::/0",
+                      "dev", "lo", "table", "100", NULL};
+    ipt_run(r_del);
+    ipt_run(rt_del);
+
     g_alias_1_1_active = 0;
     g_alias_43_1_active = 0;
+    g_nat_br_ip = 0;
 }
 
 static void setup_portal_nat(const struct hs_config *cfg) {
@@ -1622,22 +1752,76 @@ static void setup_portal_nat(const struct hs_config *cfg) {
         g_alias_1_1_active = 0;
     }
 
-    /* Selective DNS redirect ONLY for router.lan / hotspot.lan / hs.lan (all other DNS untouched) */
-    char *dns1[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL", "-i", "ap_br_wlan2",
-                    "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
-                    "--from", "12", "--to", "64", "--hex-string", "|06|router|03|lan|00|",
-                    "-j", "REDIRECT", "--to-ports", "8053", NULL};
-    char *dns2[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL", "-i", "ap_br_wlan2",
-                    "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
-                    "--from", "12", "--to", "64", "--hex-string", "|07|hotspot|03|lan|00|",
-                    "-j", "REDIRECT", "--to-ports", "8053", NULL};
-    char *dns3[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL", "-i", "ap_br_wlan2",
-                    "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
-                    "--from", "12", "--to", "64", "--hex-string", "|02|hs|03|lan|00|",
-                    "-j", "REDIRECT", "--to-ports", "8053", NULL};
-    ipt_run(dns1);
-    ipt_run(dns2);
-    ipt_run(dns3);
+    /* Local phone OUTPUT NAT so router.lan & gateway port 80 also work from browser on device itself */
+    char *new_lo[] = {"/system/bin/iptables", "-t", "nat", "-N", "KDB_PORTAL_LO", NULL};
+    char *fl_lo[] = {"/system/bin/iptables", "-t", "nat", "-F", "KDB_PORTAL_LO", NULL};
+    ipt_run(new_lo);
+    ipt_run(fl_lo);
+    char *r_lo_http[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL_LO", "-d", gw_str,
+                         "-p", "tcp", "--dport", "80", "-j", "REDIRECT", "--to-ports", "8080", NULL};
+    ipt_run(r_lo_http);
+
+    /* Selective DNS redirect ONLY for router.lan / hotspot.lan / hs.lan (IPv4 + IPv6 TPROXY) */
+    char *rt_add[] = {"/system/bin/ip", "-6", "route", "replace", "local", "::/0",
+                      "dev", "lo", "table", "100", NULL};
+    char *ru_del[] = {"/system/bin/ip", "-6", "rule", "del", "pref", "100",
+                      "fwmark", "0x200000/0x200000", "lookup", "100", NULL};
+    char *ru_add[] = {"/system/bin/ip", "-6", "rule", "add", "pref", "100",
+                      "fwmark", "0x200000/0x200000", "lookup", "100", NULL};
+    ipt_run(rt_add);
+    ipt_run(ru_del);
+    ipt_run(ru_add);
+
+    char *new_k6[] = {"/system/bin/ip6tables", "-t", "mangle", "-N", "KDB_PORTAL6", NULL};
+    char *fl_k6[] = {"/system/bin/ip6tables", "-t", "mangle", "-F", "KDB_PORTAL6", NULL};
+    ipt_run(new_k6);
+    ipt_run(fl_k6);
+
+    char *new_f6[] = {"/system/bin/ip6tables", "-N", "KDB_PORTAL6_F", NULL};
+    char *fl_f6[] = {"/system/bin/ip6tables", "-F", "KDB_PORTAL6_F", NULL};
+    ipt_run(new_f6);
+    ipt_run(fl_f6);
+
+    char *new_o6[] = {"/system/bin/ip6tables", "-N", "KDB_PORTAL6_OUT", NULL};
+    char *fl_o6[] = {"/system/bin/ip6tables", "-F", "KDB_PORTAL6_OUT", NULL};
+    ipt_run(new_o6);
+    ipt_run(fl_o6);
+
+    for (int i = 0; i < 3; i++) {
+        char *pat = (char *)g_portal_dns_hex[i];
+        char *dns4[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL", "-i", "ap_br_wlan2",
+                        "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
+                        "--from", "12", "--to", "96", "--hex-string", pat,
+                        "-j", "REDIRECT", "--to-ports", "8053", NULL};
+        char *dns4_lo[] = {"/system/bin/iptables", "-t", "nat", "-A", "KDB_PORTAL_LO",
+                           "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
+                           "--from", "12", "--to", "96", "--hex-string", pat,
+                           "-j", "REDIRECT", "--to-ports", "8053", NULL};
+        char *dns6[] = {"/system/bin/ip6tables", "-t", "mangle", "-A", "KDB_PORTAL6", "-i", "ap_br_wlan2",
+                        "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
+                        "--from", "48", "--to", "120", "--hex-string", pat,
+                        "-j", "TPROXY", "--on-port", "8054", "--tproxy-mark", "0x200000/0x200000", NULL};
+        char *tcp6[] = {"/system/bin/ip6tables", "-A", "KDB_PORTAL6_F", "-i", "ap_br_wlan2",
+                        "-p", "tcp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
+                        "--from", "52", "--to", "132", "--hex-string", pat,
+                        "-j", "REJECT", "--reject-with", "tcp-reset", NULL};
+        char *out6[] = {"/system/bin/ip6tables", "-A", "KDB_PORTAL6_OUT",
+                        "-p", "udp", "--dport", "53", "-m", "string", "--algo", "bm", "--icase",
+                        "--from", "48", "--to", "120", "--hex-string", pat,
+                        "-j", "REJECT", "--reject-with", "icmp6-port-unreachable", NULL};
+        ipt_run(dns4);
+        ipt_run(dns4_lo);
+        ipt_run(dns6);
+        ipt_run(tcp6);
+        ipt_run(out6);
+    }
+
+    char *acc_tproxy6[] = {"/system/bin/ip6tables", "-I", "KDB_PORTAL6_F", "1", "-i", "ap_br_wlan2",
+                           "-m", "mark", "--mark", "0x200000/0x200000", "-j", "ACCEPT", NULL};
+    char *drop_wan8054[] = {"/system/bin/ip6tables", "-A", "KDB_PORTAL6_F", "!", "-i", "ap_br_wlan2",
+                            "-p", "udp", "--dport", "8054", "-j", "DROP", NULL};
+    ipt_run(acc_tproxy6);
+    ipt_run(drop_wan8054);
 
     char *chk_pre[] = {"/system/bin/iptables", "-t", "nat", "-C", "PREROUTING",
                        "-i", "ap_br_wlan2", "-j", "KDB_PORTAL", NULL};
@@ -1645,6 +1829,32 @@ static void setup_portal_nat(const struct hs_config *cfg) {
         char *ins_pre[] = {"/system/bin/iptables", "-t", "nat", "-I", "PREROUTING", "1",
                            "-i", "ap_br_wlan2", "-j", "KDB_PORTAL", NULL};
         ipt_run(ins_pre);
+    }
+
+    char *chk_lo[] = {"/system/bin/iptables", "-t", "nat", "-C", "OUTPUT", "-j", "KDB_PORTAL_LO", NULL};
+    if (!ipt_check(chk_lo)) {
+        char *ins_lo[] = {"/system/bin/iptables", "-t", "nat", "-I", "OUTPUT", "1", "-j", "KDB_PORTAL_LO", NULL};
+        ipt_run(ins_lo);
+    }
+
+    char *chk_pre6[] = {"/system/bin/ip6tables", "-t", "mangle", "-C", "PREROUTING",
+                        "-i", "ap_br_wlan2", "-j", "KDB_PORTAL6", NULL};
+    if (!ipt_check(chk_pre6)) {
+        char *ins_pre6[] = {"/system/bin/ip6tables", "-t", "mangle", "-I", "PREROUTING", "1",
+                            "-i", "ap_br_wlan2", "-j", "KDB_PORTAL6", NULL};
+        ipt_run(ins_pre6);
+    }
+
+    char *chk_f6[] = {"/system/bin/ip6tables", "-C", "INPUT", "-j", "KDB_PORTAL6_F", NULL};
+    if (!ipt_check(chk_f6)) {
+        char *ins_f6[] = {"/system/bin/ip6tables", "-I", "INPUT", "1", "-j", "KDB_PORTAL6_F", NULL};
+        ipt_run(ins_f6);
+    }
+
+    char *chk_o6[] = {"/system/bin/ip6tables", "-C", "OUTPUT", "-j", "KDB_PORTAL6_OUT", NULL};
+    if (!ipt_check(chk_o6)) {
+        char *ins_o6[] = {"/system/bin/ip6tables", "-I", "OUTPUT", "1", "-j", "KDB_PORTAL6_OUT", NULL};
+        ipt_run(ins_o6);
     }
 
     char *chk_in_t[] = {"/system/bin/iptables", "-C", "INPUT", "-i", "ap_br_wlan2",
@@ -1661,6 +1871,31 @@ static void setup_portal_nat(const struct hs_config *cfg) {
                             "-p", "udp", "--dport", "8053", "-j", "ACCEPT", NULL};
         ipt_run(ins_in_d);
     }
+    char *chk_in_wan[] = {"/system/bin/iptables", "-C", "INPUT", "!", "-i", "ap_br_wlan2",
+                          "-p", "udp", "--dport", "8053", "-j", "DROP", NULL};
+    if (!ipt_check(chk_in_wan)) {
+        char *chk_in_lo[] = {"/system/bin/iptables", "-C", "INPUT", "-i", "lo",
+                             "-p", "udp", "--dport", "8053", "-j", "ACCEPT", NULL};
+        char *ins_in_wan[] = {"/system/bin/iptables", "-I", "INPUT", "1", "!", "-i", "ap_br_wlan2",
+                              "-p", "udp", "--dport", "8053", "-j", "DROP", NULL};
+        char *ins_in_lo[] = {"/system/bin/iptables", "-I", "INPUT", "1", "-i", "lo",
+                             "-p", "udp", "--dport", "8053", "-j", "ACCEPT", NULL};
+        ipt_run(ins_in_wan);
+        if (!ipt_check(chk_in_lo)) ipt_run(ins_in_lo);
+    }
+    g_nat_br_ip = br_ip;
+    g_last_nat_chk_ms = mono_ms();
+}
+
+static int portal_nat_intact(uint32_t expected_ip) {
+    uint32_t br_ip = 0, br_mask = 0;
+    if (get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) < 0 || br_ip == 0) return 0;
+    if (br_ip != expected_ip) return 0;
+    char *chk4[] = {"/system/bin/iptables", "-t", "nat", "-C", "PREROUTING",
+                    "-i", "ap_br_wlan2", "-j", "KDB_PORTAL", NULL};
+    char *chk6[] = {"/system/bin/ip6tables", "-t", "mangle", "-C", "PREROUTING",
+                    "-i", "ap_br_wlan2", "-j", "KDB_PORTAL6", NULL};
+    return ipt_check(chk4) && ipt_check(chk6);
 }
 
 static void pick_best_camera_ip(const struct client_info *cl, int n, char *cam_ip, size_t max) {
@@ -1841,7 +2076,7 @@ static void build_status_json(struct sbuf *sb, const struct hs_config *cfg,
     int di_sup = 0, di_auto = 0;
     devinfo_get_autoboot(&di_sup, &di_auto);
 
-    sb_puts(sb, "{\"version\":\"v3.1\"");
+    sb_puts(sb, "{\"version\":\"v3.2\"");
     sb_puts(sb, ",\"mode\":"); sb_jstr(sb, cfg->mode);
     sb_puts(sb, ",\"ssid_2g\":"); sb_jstr(sb, cfg->ssid_2g);
     sb_puts(sb, ",\"ssid_5g\":"); sb_jstr(sb, cfg->ssid_5g);
@@ -1913,25 +2148,13 @@ static void cmd_status_json(int force_scan) {
     sb_free(&sb);
 }
 
-/* --- Minimal RFC-1035 UDP DNS responder for router.lan / hotspot.lan / hs.lan --- */
+/* --- Minimal RFC-1035 UDP DNS responder (IPv4 + IPv6 TPROXY) for router.lan / hotspot.lan / hs.lan --- */
 
-static void handle_dns_udp(int dns_fd) {
-    uint8_t buf[512];
-    struct sockaddr_in peer;
-    uint32_t plen = sizeof(peer);
-    long n = sc6(SYS_recvfrom, dns_fd, (long)buf, sizeof(buf), 0, (long)&peer, (long)&plen);
-    if (n < 17 || n > 512) return;
-
-    uint32_t br_ip = 0, br_mask = 0;
-    if (get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) < 0 || br_ip == 0) return;
-    if ((peer.sin_addr.s_addr & br_mask) != (br_ip & br_mask) &&
-        peer.sin_addr.s_addr != HTONL(0x7F000001U)) {
-        return;
-    }
-
-    if ((buf[2] & 0x80) != 0) return; /* Ignore non-queries */
+static int build_dns_reply(const uint8_t *buf, long n, uint32_t br_ip, uint8_t *resp, size_t resp_cap, long *out_len) {
+    if (n < 17 || n > 512) return 0;
+    if ((buf[2] & 0x80) != 0) return 0; /* Ignore non-queries */
     uint16_t qdcount = (uint16_t)((buf[4] << 8) | buf[5]);
-    if (qdcount == 0) return;
+    if (qdcount == 0) return 0;
 
     char qname[64];
     size_t qpos = 0;
@@ -1939,7 +2162,7 @@ static void handle_dns_udp(int dns_fd) {
     while (pos < n) {
         uint8_t llen = buf[pos++];
         if (llen == 0) break;
-        if (llen > 63 || pos + llen >= n) return;
+        if (llen > 63 || pos + llen >= n) return 0;
         if (qpos > 0 && qpos + 1 < sizeof(qname)) qname[qpos++] = '.';
         for (uint8_t k = 0; k < llen && qpos + 1 < sizeof(qname); k++) {
             qname[qpos++] = to_lower_c((char)buf[pos + k]);
@@ -1947,17 +2170,17 @@ static void handle_dns_udp(int dns_fd) {
         pos += llen;
     }
     qname[qpos] = '\0';
-    if (pos + 4 > n) return;
+    if (pos + 4 > n) return 0;
     uint16_t qtype = (uint16_t)((buf[pos] << 8) | buf[pos + 1]);
     uint16_t qclass = (uint16_t)((buf[pos + 2] << 8) | buf[pos + 3]);
     long qend = pos + 4;
 
-    if (qclass != 1) return;
+    if (qclass != 1) return 0;
     if (!s_eq(qname, "router.lan") && !s_eq(qname, "hotspot.lan") && !s_eq(qname, "hs.lan")) {
-        return;
+        return 0;
     }
+    if ((size_t)qend > resp_cap) return 0;
 
-    uint8_t resp[512];
     memcpy(resp, buf, (size_t)qend);
     resp[2] = (uint8_t)(0x84 | (buf[2] & 0x01)); /* QR=1, AA=1, copy RD */
     resp[3] = 0x80;                              /* RA=1, RCODE=0 (NOERROR) */
@@ -1977,7 +2200,7 @@ static void handle_dns_udp(int dns_fd) {
             0, 0, 0, 0
         };
         memcpy(ans + 12, &br_ip, 4);
-        if (rlen + 16 <= (long)sizeof(resp)) {
+        if ((size_t)(rlen + 16) <= resp_cap) {
             memcpy(resp + rlen, ans, 16);
             rlen += 16;
         }
@@ -1985,7 +2208,134 @@ static void handle_dns_udp(int dns_fd) {
         /* AAAA / HTTPS / SVCB -> valid NOERROR empty answer */
         resp[6] = 0; resp[7] = 0;
     }
+    *out_len = rlen;
+    return 1;
+}
+
+static int is_local_ipv4(uint32_t ip_be) {
+    int fd = (int)sc6(SYS_socket, AF_INET, SOCK_DGRAM | SOCK_CLOEXEC, 0, 0, 0, 0);
+    if (fd < 0) return 0;
+    struct sockaddr_in sa;
+    s_zero(&sa, sizeof(sa));
+    sa.sin_family = AF_INET;
+    sa.sin_addr.s_addr = ip_be;
+    long rc = sc6(SYS_bind, fd, (long)&sa, sizeof(sa), 0, 0, 0);
+    sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+    return rc == 0;
+}
+
+static void handle_dns_udp(int dns_fd) {
+    uint8_t buf[512];
+    struct sockaddr_in peer;
+    uint32_t plen = sizeof(peer);
+    long n = sc6(SYS_recvfrom, dns_fd, (long)buf, sizeof(buf), 0, (long)&peer, (long)&plen);
+    if (n < 17 || n > 512) return;
+
+    uint32_t br_ip = 0, br_mask = 0;
+    if (get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) < 0 || br_ip == 0) return;
+    if ((peer.sin_addr.s_addr & br_mask) != (br_ip & br_mask) &&
+        peer.sin_addr.s_addr != HTONL(0x7F000001U) &&
+        !is_local_ipv4(peer.sin_addr.s_addr)) {
+        return;
+    }
+
+    uint8_t resp[512];
+    long rlen = 0;
+    if (!build_dns_reply(buf, n, br_ip, resp, sizeof(resp), &rlen)) return;
     sc6(SYS_sendto, dns_fd, (long)resp, rlen, MSG_NOSIGNAL, (long)&peer, (long)plen);
+}
+
+static size_t cmsg_align8(size_t v) { return (v + 7UL) & ~7UL; }
+
+static void handle_dns_udp6(int dns6_fd, int raw6_fd) {
+    uint8_t buf[512], cbuf[256];
+    struct sockaddr_in6 peer;
+    struct iovec iov = { buf, sizeof(buf) };
+    struct msghdr msg;
+    s_zero(&msg, sizeof(msg));
+    s_zero(&peer, sizeof(peer));
+    s_zero(cbuf, sizeof(cbuf));
+    msg.msg_name = &peer;
+    msg.msg_namelen = sizeof(peer);
+    msg.msg_iov = &iov;
+    msg.msg_iovlen = 1;
+    msg.msg_control = cbuf;
+    msg.msg_controllen = sizeof(cbuf);
+
+    long n = sc6(SYS_recvmsg, dns6_fd, (long)&msg, 0, 0, 0, 0);
+    if (n < 17 || n > 512 || raw6_fd < 0) return;
+
+    int br_if = get_iface_ifindex("ap_br_wlan2");
+    uint32_t br_ip = 0, br_mask = 0;
+    if (br_if <= 0 || get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) < 0 || br_ip == 0) return;
+
+    struct sockaddr_in6 origdst;
+    struct in6_pktinfo rx_pi;
+    int has_orig = 0, has_pi = 0;
+    s_zero(&origdst, sizeof(origdst));
+    s_zero(&rx_pi, sizeof(rx_pi));
+
+    size_t off = 0;
+    while (off + sizeof(struct cmsghdr) <= msg.msg_controllen) {
+        struct cmsghdr *cm = (struct cmsghdr *)(cbuf + off);
+        if (cm->cmsg_len < sizeof(struct cmsghdr) || off + cm->cmsg_len > msg.msg_controllen) break;
+        const uint8_t *data = cbuf + off + sizeof(struct cmsghdr);
+        size_t dlen = cm->cmsg_len - sizeof(struct cmsghdr);
+        if (cm->cmsg_level == SOL_IPV6 && cm->cmsg_type == IPV6_ORIGDSTADDR && dlen >= sizeof(origdst)) {
+            memcpy(&origdst, data, sizeof(origdst));
+            has_orig = 1;
+        } else if (cm->cmsg_level == SOL_IPV6 && cm->cmsg_type == IPV6_PKTINFO && dlen >= sizeof(rx_pi)) {
+            memcpy(&rx_pi, data, sizeof(rx_pi));
+            has_pi = 1;
+        }
+        off += cmsg_align8(cm->cmsg_len);
+    }
+
+    /* Enforce bridge interface isolation strictly so WAN packets are never answered */
+    int rx_if = has_pi ? rx_pi.ipi6_ifindex : (int)peer.sin6_scope_id;
+    if (rx_if != br_if) return;
+
+    uint8_t resp[512];
+    long rlen = 0;
+    if (!build_dns_reply(buf, n, br_ip, resp, sizeof(resp), &rlen)) return;
+
+    uint16_t src_port_be = has_orig ? origdst.sin6_port : HTONS(53);
+    struct in6_addr src_addr = has_orig ? origdst.sin6_addr : rx_pi.ipi6_addr;
+    uint16_t udp_len_be = HTONS((uint16_t)(8 + rlen));
+    uint8_t uhdr[8] = {
+        (uint8_t)(src_port_be & 0xff), (uint8_t)(src_port_be >> 8),
+        (uint8_t)(peer.sin6_port & 0xff), (uint8_t)(peer.sin6_port >> 8),
+        (uint8_t)(udp_len_be & 0xff), (uint8_t)(udp_len_be >> 8),
+        0, 0
+    };
+
+    struct sockaddr_in6 dst;
+    s_zero(&dst, sizeof(dst));
+    dst.sin6_family = AF_INET6;
+    dst.sin6_port = 0; /* IPPROTO_UDP carried by socket proto */
+    dst.sin6_addr = peer.sin6_addr;
+    dst.sin6_scope_id = (uint32_t)br_if;
+
+    uint8_t out_cbuf[64];
+    s_zero(out_cbuf, sizeof(out_cbuf));
+    struct cmsghdr *ocm = (struct cmsghdr *)out_cbuf;
+    ocm->cmsg_len = sizeof(struct cmsghdr) + sizeof(struct in6_pktinfo);
+    ocm->cmsg_level = SOL_IPV6;
+    ocm->cmsg_type = IPV6_PKTINFO;
+    struct in6_pktinfo *opi = (struct in6_pktinfo *)(out_cbuf + sizeof(struct cmsghdr));
+    opi->ipi6_addr = src_addr;
+    opi->ipi6_ifindex = br_if;
+
+    struct iovec siov[2] = { { uhdr, sizeof(uhdr) }, { resp, (size_t)rlen } };
+    struct msghdr smsg;
+    s_zero(&smsg, sizeof(smsg));
+    smsg.msg_name = &dst;
+    smsg.msg_namelen = sizeof(dst);
+    smsg.msg_iov = siov;
+    smsg.msg_iovlen = 2;
+    smsg.msg_control = out_cbuf;
+    smsg.msg_controllen = cmsg_align8(ocm->cmsg_len);
+    sc6(SYS_sendmsg, raw6_fd, (long)&smsg, MSG_NOSIGNAL, 0, 0, 0);
 }
 
 /* --- HTTP Portal Auth Sessions & Helpers --- */
@@ -2280,7 +2630,7 @@ static void handle_http_request(struct http_conn *c, struct hs_config *cfg, int 
             char locked_json[256];
             struct sbuf lsb;
             sb_init_buf(&lsb, locked_json, sizeof(locked_json));
-            sb_puts(&lsb, "{\"version\":\"v3.1\",\"locked\":true,\"pin_enabled\":true,\"gateway_ip\":");
+            sb_puts(&lsb, "{\"version\":\"v3.2\",\"locked\":true,\"pin_enabled\":true,\"gateway_ip\":");
             sb_jstr(&lsb, gw);
             sb_puts(&lsb, "}\n");
             set_http_resp(c, "200 OK", "application/json", NULL, lsb.data, lsb.len);
@@ -2489,6 +2839,34 @@ static int bind_udp_port(uint16_t port) {
     return fd;
 }
 
+static int bind_udp6_tproxy_port(uint16_t port) {
+    int fd = (int)sc6(SYS_socket, AF_INET6, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, 0, 0, 0);
+    if (fd < 0) return -1;
+    int one = 1;
+    sc6(SYS_setsockopt, fd, SOL_SOCKET, SO_REUSEADDR, (long)&one, sizeof(one), 0);
+    sc6(SYS_setsockopt, fd, SOL_IPV6, IPV6_V6ONLY, (long)&one, sizeof(one), 0);
+    sc6(SYS_setsockopt, fd, SOL_IPV6, IPV6_TRANSPARENT, (long)&one, sizeof(one), 0);
+    sc6(SYS_setsockopt, fd, SOL_IPV6, IPV6_RECVORIGDSTADDR, (long)&one, sizeof(one), 0);
+    sc6(SYS_setsockopt, fd, SOL_IPV6, IPV6_RECVPKTINFO, (long)&one, sizeof(one), 0);
+    struct sockaddr_in6 sa;
+    s_zero(&sa, sizeof(sa));
+    sa.sin6_family = AF_INET6;
+    sa.sin6_port = HTONS(port);
+    if (sc6(SYS_bind, fd, (long)&sa, sizeof(sa), 0, 0, 0) < 0) {
+        sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+        return -1;
+    }
+    return fd;
+}
+
+static int open_raw6_udp(void) {
+    int fd = (int)sc6(SYS_socket, AF_INET6, SOCK_RAW | SOCK_CLOEXEC, IPPROTO_UDP, 0, 0, 0);
+    if (fd < 0) return -1;
+    int off6 = 6;
+    sc6(SYS_setsockopt, fd, SOL_IPV6, IPV6_CHECKSUM, (long)&off6, sizeof(off6), 0);
+    return fd;
+}
+
 static int bind_tcp_port(uint16_t port) {
     int fd = (int)sc6(SYS_socket, AF_INET, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, 0, 0, 0);
     if (fd < 0) return -1;
@@ -2565,6 +2943,8 @@ static int run_daemon(int bg, int replace) {
 
     int http_fd = cfg.portal_en ? bind_tcp_port(PORTAL_PORT) : -1;
     int dns_fd = cfg.portal_en ? bind_udp_port(DNS_PORT) : -1;
+    int dns6_fd = cfg.portal_en ? bind_udp6_tproxy_port(DNS6_PORT) : -1;
+    int raw6_fd = cfg.portal_en ? open_raw6_udp() : -1;
 
     uint32_t br_ip = 0, br_mask = 0;
     int nat_ready = 0;
@@ -2574,7 +2954,7 @@ static int run_daemon(int bg, int replace) {
         maybe_post_notification(&cfg, 1);
         nat_ready = 1;
     } else if (hotspot_active()) {
-        wait_ip_retries = 20;
+        wait_ip_retries = 60;
     }
 
     int inot_fd = -1, wd_ctrl = -1, wd_parent = -1, wd_adb = -1;
@@ -2603,17 +2983,21 @@ static int run_daemon(int bg, int replace) {
         if (cfg.portal_en) {
             if (http_fd < 0) http_fd = bind_tcp_port(PORTAL_PORT);
             if (dns_fd < 0) dns_fd = bind_udp_port(DNS_PORT);
+            if (dns6_fd < 0) dns6_fd = bind_udp6_tproxy_port(DNS6_PORT);
+            if (raw6_fd < 0) raw6_fd = open_raw6_udp();
         } else {
             if (http_fd >= 0) { sc6(SYS_close, http_fd, 0, 0, 0, 0, 0); http_fd = -1; }
             if (dns_fd >= 0) { sc6(SYS_close, dns_fd, 0, 0, 0, 0, 0); dns_fd = -1; }
+            if (dns6_fd >= 0) { sc6(SYS_close, dns6_fd, 0, 0, 0, 0, 0); dns6_fd = -1; }
+            if (raw6_fd >= 0) { sc6(SYS_close, raw6_fd, 0, 0, 0, 0, 0); raw6_fd = -1; }
             for (int i = 0; i < MAX_HTTP_CONNS; i++) {
                 if (g_conns[i].fd >= 0) close_http_conn(&g_conns[i]);
             }
         }
 
-        struct pollfd pfds[3 + MAX_HTTP_CONNS];
+        struct pollfd pfds[4 + MAX_HTTP_CONNS];
         int pmap[MAX_HTTP_CONNS];
-        int idx_inot = -1, idx_http = -1, idx_dns = -1;
+        int idx_inot = -1, idx_http = -1, idx_dns = -1, idx_dns6 = -1;
         int nfds = 0, active_http = 0;
 
         if (inot_fd >= 0) {
@@ -2628,6 +3012,10 @@ static int run_daemon(int bg, int replace) {
             idx_dns = nfds;
             pfds[nfds].fd = dns_fd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0; nfds++;
         }
+        if (dns6_fd >= 0) {
+            idx_dns6 = nfds;
+            pfds[nfds].fd = dns6_fd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0; nfds++;
+        }
         int conn_start = nfds;
         for (int i = 0; i < MAX_HTTP_CONNS; i++) {
             if (g_conns[i].fd >= 0) {
@@ -2640,12 +3028,15 @@ static int run_daemon(int bg, int replace) {
             }
         }
 
+        int hs_up = hotspot_active();
         struct timespec ts;
         struct timespec *tsp = NULL;
         if (wait_ip_retries > 0) {
             ts.tv_sec = 0; ts.tv_nsec = 350000000L; tsp = &ts;
         } else if (active_http > 0) {
             ts.tv_sec = 2; ts.tv_nsec = 0; tsp = &ts;
+        } else if (hs_up && cfg.portal_en) {
+            ts.tv_sec = 5; ts.tv_nsec = 0; tsp = &ts;
         }
 
         long pr = sc6(SYS_ppoll, (long)pfds, nfds, (long)tsp, 0, 0, 0);
@@ -2657,6 +3048,9 @@ static int run_daemon(int bg, int replace) {
 
         if (idx_dns >= 0 && (pfds[idx_dns].revents & POLLIN)) {
             handle_dns_udp(dns_fd);
+        }
+        if (idx_dns6 >= 0 && (pfds[idx_dns6].revents & POLLIN)) {
+            handle_dns_udp6(dns6_fd, raw6_fd);
         }
         if (idx_http >= 0 && (pfds[idx_http].revents & POLLIN)) {
             accept_http_client(http_fd);
@@ -2722,7 +3116,7 @@ static int run_daemon(int bg, int replace) {
             load_config(&cfg);
             sync_all(&cfg);
             nat_ready = 0;
-            wait_ip_retries = 20;
+            wait_ip_retries = 60;
         }
 
         if (hotspot_stopped && !hotspot_active()) {
@@ -2755,10 +3149,21 @@ static int run_daemon(int bg, int replace) {
             } else if (!cfg.portal_en) {
                 teardown_portal_nat();
             }
-        } else if (!nat_ready && hotspot_active() &&
-                   get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) == 0 && br_ip != 0) {
-            setup_portal_nat(&cfg);
-            nat_ready = 1;
+        } else if (hotspot_active() && cfg.portal_en) {
+            int64_t now = mono_ms();
+            if (!nat_ready) {
+                if (get_iface_ipv4("ap_br_wlan2", &br_ip, &br_mask) == 0 && br_ip != 0) {
+                    setup_portal_nat(&cfg);
+                    maybe_post_notification(&cfg, 1);
+                    nat_ready = 1;
+                }
+            } else if ((now - g_last_nat_chk_ms) >= 10000) {
+                g_last_nat_chk_ms = now;
+                if (!portal_nat_intact(g_nat_br_ip)) {
+                    setup_portal_nat(&cfg);
+                    maybe_post_notification(&cfg, 0);
+                }
+            }
         }
     }
 }
