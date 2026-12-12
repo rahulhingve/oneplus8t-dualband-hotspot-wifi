@@ -28,10 +28,11 @@ ssid_5g=
 keep_5g=1
 portal_en=1
 notify_en=1
+auto_hotspot=1
 portal_pin=
 EOF
   chmod 0600 /data/adb/dualband_hotspot.conf
-  ui_print "- Created default config (/data/adb/dualband_hotspot.conf): mode=split, portal_en=1"
+  ui_print "- Created default config (/data/adb/dualband_hotspot.conf): mode=split, auto_hotspot=1, portal_en=1"
 else
   chmod 0600 /data/adb/dualband_hotspot.conf
   ui_print "- Preserved existing /data/adb/dualband_hotspot.conf"
@@ -44,6 +45,6 @@ else
   ui_print "- No KSU metamodule detected; service.sh root fallback will apply configs at boot."
 fi
 
-ui_print "- Installed OnePlus 8T Pocket Router (v3.0)"
-ui_print "- Includes: 5 GHz anti-drop fix, split SSIDs, LAN Web Portal (192.168.1.1 / 192.168.43.1 / router.lan), Tapo C210 auto-IP!"
-ui_print "- Reboot to activate updated binaries + router daemon."
+ui_print "- Installed OnePlus 8T Pocket Router (v3.1)"
+ui_print "- Includes: auto-hotspot on boot, off-mode-charge autoboot toggle, LAN Portal, Tapo C210 VLC/mpv!"
+ui_print "- Reboot to activate updated binaries + auto-hotspot boot service."

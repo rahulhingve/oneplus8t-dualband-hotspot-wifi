@@ -1,13 +1,13 @@
 # OnePlus 8T Pocket Router & Dual-Band Hotspot (`kebab`) — KernelSU Module + Source
 
-Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** on **OnePlus 8T (`kebab`)** running **Lunaris AOSP (Android 16 / SDK 36)** via KernelSU — plus a **zero-bloat LAN Router Portal** (`http://192.168.1.1` / `http://192.168.43.1` / `http://router.lan`), **Android status-bar URL notifications**, and **auto-detected zero-load Tapo C210 RTSP CCTV controls**.
+Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** on **OnePlus 8T (`kebab`)** running **Lunaris AOSP (Android 16 / SDK 36)** via KernelSU — plus a **zero-bloat LAN Router Portal** (`http://192.168.1.1` / `http://192.168.43.1` / `http://router.lan`), **auto-hotspot on boot**, **auto-power-on on charger plug (`off-mode-charge`)**, **Android status-bar URL notifications**, and **auto-detected zero-load Tapo C210 RTSP controls (`VLC` + `mpv` + `.m3u`)**.
 
 > [!NOTE]
-> Latest release: **`v3.0`** — turns your OnePlus 8T hotspot into a manageable mini-router accessible from any connected Wi-Fi device (`192.168.1.1`, `192.168.43.1`, `router.lan`, or Android gateway IP), fixes the Dual Split vs Same SSID UX confusion, adds optional LAN Admin PIN protection, posts active portal URLs & camera IP in Android notifications, and auto-detects Tapo C210 / 2.4 GHz RTSP cameras (`:554`) with browser-local (`localStorage`) credential storage and 0% phone video load.
+> Latest release: **`v3.1`** — adds low-latency **`mpv` RTSP commands** alongside VLC/`.m3u`, **automatic Dual-Band Hotspot startup on every boot/reboot** (`auto_hotspot=1`), and an in-app **`devinfo` off-mode-charge toggle** (identical to `fastboot oem off-mode-charge 0`) so plugging a powered-off phone into a charger boots Android & your hotspot automatically.
 
 ---
 
-## Features (`v3.0`)
+## Features (`v3.1`)
 
 ### 1. Dual-Band Bridged SoftAP & Anti-Drop
 - **Concurrent Dual-Band Bridged SoftAP (`ap_br_wlan2`)**: Runs `wlan2` (2.4 GHz) and `wlan3` (5 GHz, up to 80 MHz Wi-Fi 6 / `802.11ax`) bridged simultaneously so both 2.4 GHz smart home / CCTV cameras and 5 GHz phones/laptops share internet cleanly.
@@ -33,7 +33,11 @@ Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** 
 ### 3. Tapo C210 CCTV Auto-Discovery & Zero-Load Streaming
 - **Automatic IP Discovery**: Cross-references live 2.4 GHz `wlan2` & 5 GHz `wlan3` stations from `hostapd` (`STA-FIRST` / `STA-NEXT`) with `/proc/net/arp` & `dumpsys tethering`, identifies TP-Link/Tapo MAC OUIs, and runs a fast (~180 ms max) concurrent non-blocking TCP `:554` RTSP check so the camera's IP is detected automatically on every random Android hotspot subnet.
 - **One-Time Privacy-Safe Credentials**: Save your Tapo Camera Account Username & Password **only in your browser's `localStorage`** (with URL encoding for special characters — never hardcoded, stored in repo configs, or uploaded).
-- **True 0% Phone CPU Video Streaming**: Generates direct-to-camera links (`/stream1` 2K `2304x1296` & `/stream2` SD) with 1-tap **`Open in VLC` (`vlc://`)**, **`Copy RTSP URL`**, and **`Download .m3u Playlist`** (switches 2K Main & SD Sub in VLC/IINA/PotPlayer) — all video traffic streams directly across the L2 bridge without touching user-space phone CPU.
+- **True 0% Phone CPU Video Streaming**: Generates direct-to-camera links (`/stream1` 2K `2304x1296` & `/stream2` SD) with 1-tap **`Open in VLC` (`vlc://`)**, **`Copy mpv Cmd`** (`mpv --profile=low-latency --no-cache --rtsp-transport=tcp "rtsp://..."`), **`Copy RTSP URL`**, and **`Download .m3u Playlist`** (switches 2K Main & SD Sub in VLC/mpv/IINA) — all video traffic streams directly across the L2 bridge without touching user-space phone CPU.
+
+### 4. Auto-Hotspot on Boot & Auto-Power-On on Charger Plug
+- **Automatic Hotspot Startup (`auto_hotspot=1`)**: `service.sh` waits cleanly for Android boot, RRO overlays, and `tethering` service after any reboot/power-on, then launches Dual-Band Bridged SoftAP via `hsctl start-hotspot`.
+- **Offline Charging Auto-Boot (`off-mode-charge 0`)**: Toggles byte 15 of Qualcomm ABL's `devinfo` partition (verified after `"ANDROID-BOOT!"` header check — identical to `fastboot oem off-mode-charge 0/1`) directly from KernelSU WebUI, Router Portal, or CLI (`hsctl charger-autoboot 1`). When enabled, plugging a switched-off phone into a charger powers on Android automatically (which then starts Dual-Band Hotspot!). Unplug the USB/charger cable before shutting down manually if you want it to stay off.
 
 ---
 
@@ -43,7 +47,7 @@ Enables true **Dual-Band Concurrent Bridged Wi-Fi Hotspot (`2.4 GHz + 5 GHz`)** 
 oneplus8t-dualband-hotspot-wifi/
 ├── README.md
 ├── LICENSE
-├── ksu_lunaris_dualband_hotspot.zip               # Prebuilt flashable KernelSU zip (v3.0)
+├── ksu_lunaris_dualband_hotspot.zip               # Prebuilt flashable KernelSU zip (v3.1)
 ├── overlay-src/
 │   ├── AndroidManifest.xml                        # RRO targeting com.android.wifi.resources (SDK 36)
 │   └── res/values/config.xml                      # Dual-band, anti-drop, non-DFS channels & no-append flags
@@ -75,15 +79,18 @@ oneplus8t-dualband-hotspot-wifi/
 4. Turn on **Hotspot** as usual:
    - Your phone will post a **Dual-Band Hotspot Router** notification listing active portal URLs + detected Tapo camera IP.
    - Manage from **any connected device** at `http://192.168.43.1`, `http://192.168.1.1` *(on mobile data)*, `http://router.lan`, or from **KernelSU Manager -> WebUI**.
-   - In the **Tapo C210 CCTV** card, enter your Tapo Camera Account ID & Password once to save in that browser (`localStorage`), then use **Open in VLC**, **Copy RTSP URL**, or **Download .m3u Playlist**.
+   - In the **Tapo C210 CCTV** card, enter your Tapo Camera Account ID & Password once to save in that browser (`localStorage`), then use **Open in VLC**, **Copy mpv Cmd**, **Copy RTSP URL**, or **Download .m3u Playlist**.
 
 ### CLI Reference (`hsctl`)
 
 ```sh
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl status [--scan]
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl apply [--restart]
+/data/adb/modules/lunaris_dualband_hotspot/bin/hsctl start-hotspot
+/data/adb/modules/lunaris_dualband_hotspot/bin/hsctl charger-autoboot <status|1|0>
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl set-hex <split|dual|5g|2g> <1|0> "<hex_2g>" "<hex_5g>" [--restart]
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl portal-set <portal_en:1|0> <notify_en:1|0> <keep|set|clear> "<pin_hex>"
+/data/adb/modules/lunaris_dualband_hotspot/bin/hsctl boot-set <auto_hotspot:1|0> <charger_autoboot:keep|1|0>
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl notify
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl daemon --bg [--replace]
 /data/adb/modules/lunaris_dualband_hotspot/bin/hsctl cmd /data/vendor/wifi/hostapd/ctrl/wlan3 STATUS

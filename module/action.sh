@@ -5,7 +5,7 @@
 MODDIR="${0%/*}"
 HSCTL="$MODDIR/bin/hsctl"
 
-echo "=== OnePlus 8T Pocket Router (v3.0) ==="
+echo "=== OnePlus 8T Pocket Router (v3.1) ==="
 echo "Mounted static RRO: $([ -f /product/overlay/WifiDualBandKebab.apk ] && echo YES || echo NO)"
 
 if [ -x "$HSCTL" ]; then

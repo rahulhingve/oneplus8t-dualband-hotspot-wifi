@@ -197,7 +197,7 @@
 <div class="header">
   <div>
     <div class="title">OnePlus 8T Pocket Router</div>
-    <div class="subtitle" id="subHdr">kebab &middot; Dual-Band + Tapo C210 &middot; v3.0</div>
+    <div class="subtitle" id="subHdr">kebab &middot; Dual-Band + Tapo C210 &middot; v3.1</div>
   </div>
   <div class="hdr-right">
     <button class="pill btn-sm hidden" id="btnLogout" onclick="doLogout()">Lock</button>
@@ -327,6 +327,7 @@
       <div class="stream-url" id="urlMainMask">rtsp://***@.../stream1</div>
       <div class="row">
         <a class="btn btn-green btn-xs" id="btnVlcMain" href="#">Open in VLC</a>
+        <button class="btn btn-secondary btn-xs" onclick="copyMpv(1)">Copy mpv Cmd</button>
         <button class="btn btn-secondary btn-xs" onclick="copyStream(1)">Copy RTSP URL</button>
       </div>
     </div>
@@ -341,20 +342,21 @@
       <div class="stream-url" id="urlSubMask">rtsp://***@.../stream2</div>
       <div class="row">
         <a class="btn btn-green btn-xs" id="btnVlcSub" href="#">Open in VLC</a>
+        <button class="btn btn-secondary btn-xs" onclick="copyMpv(2)">Copy mpv Cmd</button>
         <button class="btn btn-secondary btn-xs" onclick="copyStream(2)">Copy RTSP URL</button>
       </div>
     </div>
 
     <div class="row" style="margin-top:10px">
-      <button class="btn btn-primary btn-full" onclick="downloadM3u()">Download .m3u Playlist (2K + SD for VLC / IINA / PotPlayer)</button>
+      <button class="btn btn-primary btn-full" onclick="downloadM3u()">Download .m3u Playlist (2K + SD for VLC / mpv / IINA)</button>
     </div>
 
     <details style="margin-top:10px">
-      <summary>Want live &lt;video&gt; inside Laptop Chrome/Edge with 0% phone load?</summary>
+      <summary>Want live video in mpv / VLC on Laptop / PC with 0% phone load?</summary>
       <div class="hint">
-        Browsers cannot decode raw <code>rtsp://</code> natively, so run VLC directly or run a tiny local relay on your <b>PC</b> (keeps hotspot phone CPU at 0%):
+        Browsers cannot decode raw <code>rtsp://</code> natively. Run <code>mpv</code> or <code>vlc</code> directly on your PC/Termux so 100% of video decoding runs off the hotspot phone:
       </div>
-      <pre class="code" id="pcHelperCmd">vlc "rtsp://..."</pre>
+      <pre class="code" id="pcHelperCmd">mpv --profile=low-latency --no-cache --rtsp-transport=tcp "rtsp://..."</pre>
     </details>
   </div>
 </div>
@@ -464,6 +466,37 @@
         <button class="btn btn-danger btn-xs hidden" id="btnClearPin" onclick="applySettings(false, 'clear')">Remove PIN</button>
       </div>
     </div>
+  </div>
+</div>
+
+<!-- BOOT & CHARGER POWER AUTOMATION -->
+<div class="card">
+  <div class="card-title">
+    <span>Boot &amp; Charger Power Automation</span>
+    <span class="badge off" id="chargerAutobootBadge">Checking...</span>
+  </div>
+  <div class="switch-row">
+    <div>
+      <div class="switch-title">Auto-Start Dual-Band Hotspot on Boot</div>
+      <div class="switch-sub">Automatically turns ON hotspot after any phone reboot or power-on</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="autoHotspot" checked onchange="onFormChange()">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="switch-row" id="chargerAutobootRow">
+    <div>
+      <div class="switch-title">Auto-Power-On on Charger Plug (Off-Mode)</div>
+      <div class="switch-sub" id="chargerAutobootSub">Disables offline charging screen (<code>off-mode-charge=0</code>) so plugging power boots Android automatically</div>
+    </div>
+    <label class="toggle">
+      <input type="checkbox" id="chargerAutoboot" onchange="onFormChange()">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="hint" id="chargerAutobootHint">
+    Unplug charger/USB cable before tapping Power Off when Auto-Power-On is ON (otherwise plugging power immediately boots back up).
   </div>
 </div>
 
@@ -699,10 +732,24 @@ function renderTapoStreams() {
   document.getElementById("btnVlcMain").href = "vlc://" + u1Real;
   document.getElementById("btnVlcSub").href = "vlc://" + u2Real;
   document.getElementById("pcHelperCmd").textContent =
-    "# 0% Phone Load — run on Linux/Mac/Win PC:\n" +
-    "vlc \"" + buildRtspUrl(1, true) + "\"\n" +
-    "# Or in-browser on PC via go2rtc:\n" +
-    "# streams: { tapo_2k: \"" + buildRtspUrl(1, true) + "\" }";
+    "# 0% Phone Load — low-latency mpv (recommended):\n" +
+    buildMpvCmd(1, true) + "\n\n" +
+    "# Sub stream (lighter SD):\n" +
+    buildMpvCmd(2, true) + "\n\n" +
+    "# Or VLC:\n" +
+    "vlc \"" + buildRtspUrl(1, true) + "\"";
+}
+
+function buildMpvCmd(num, masked) {
+  const u = buildRtspUrl(num, masked);
+  if (!u) return "";
+  return "mpv --profile=low-latency --no-cache --rtsp-transport=tcp \"" + u + "\"";
+}
+
+function copyMpv(num) {
+  const cmd = buildMpvCmd(num, false);
+  if (!cmd) return;
+  copyText(cmd).then(() => toast("Copied low-latency mpv stream" + num + " command!"));
 }
 
 function copyStream(num) {
@@ -838,7 +885,7 @@ function renderStatus(data) {
   lastStatus = data;
 
   document.getElementById("subHdr").textContent =
-    (IS_KSU ? "KernelSU WebUI" : ("Router Portal \u00b7 " + (data.gateway_ip || "LAN"))) + " \u00b7 v3.0";
+    (IS_KSU ? "KernelSU WebUI" : ("Router Portal \u00b7 " + (data.gateway_ip || "LAN"))) + " \u00b7 v3.1";
 
   initialMode = data.mode || "split";
   if (!dirtyForm) {
@@ -852,9 +899,25 @@ function renderStatus(data) {
     document.getElementById("keep5g").checked = !!data.keep_5g;
     document.getElementById("portalEn").checked = !!data.portal_en;
     document.getElementById("notifyEn").checked = !!data.notify_en;
+    document.getElementById("autoHotspot").checked = (data.auto_hotspot !== false);
+    document.getElementById("chargerAutoboot").checked = !!data.charger_autoboot;
     document.getElementById("portalPinInput").value = "";
     updateCounts();
     updateFieldLocks();
+  }
+
+  const cab = document.getElementById("chargerAutobootBadge");
+  const ccb = document.getElementById("chargerAutoboot");
+  if (!data.charger_autoboot_supported) {
+    cab.className = "badge warn";
+    cab.textContent = "Unsupported";
+    ccb.disabled = true;
+    document.getElementById("chargerAutobootRow").style.opacity = ".55";
+  } else {
+    ccb.disabled = false;
+    document.getElementById("chargerAutobootRow").style.opacity = "1";
+    cab.className = "badge " + (data.charger_autoboot ? "on" : "off");
+    cab.textContent = data.charger_autoboot ? "Auto-Boot ON" : "Offline Chg ON";
   }
 
   const pb = document.getElementById("pinBadge");
@@ -948,6 +1011,8 @@ async function applySettings(doRestart, forcedPinAction) {
   const k5 = document.getElementById("keep5g").checked;
   const portalEn = document.getElementById("portalEn").checked;
   const notifyEn = document.getElementById("notifyEn").checked;
+  const autoHs = document.getElementById("autoHotspot").checked;
+  const chgAutoboot = document.getElementById("chargerAutoboot").checked;
   const newPin = document.getElementById("portalPinInput").value.trim();
 
   if (utf8Len(s2) > 32 || utf8Len(s5) > 32) {
@@ -965,6 +1030,8 @@ async function applySettings(doRestart, forcedPinAction) {
     if (IS_KSU) {
       await execKsu(HSCTL + " portal-set " + (portalEn ? "1" : "0") + " " + (notifyEn ? "1" : "0") +
         " " + pinAction + " " + (toHex(newPin) || "\"\""));
+      const chgArg = (lastStatus && lastStatus.charger_autoboot_supported) ? (chgAutoboot ? "1" : "0") : "keep";
+      await execKsu(HSCTL + " boot-set " + (autoHs ? "1" : "0") + " " + chgArg);
       await execKsu(HSCTL + " set-hex " + mode + " " + (k5 ? "1" : "0") + " " +
         (toHex(s2) || "\"\"") + " " + (toHex(s5) || "\"\"") + (doRestart ? " --restart" : ""));
       await execKsu(HSCTL + " daemon --bg");
@@ -972,12 +1039,17 @@ async function applySettings(doRestart, forcedPinAction) {
       dirtyForm = false;
       await refreshStatus(false);
     } else {
-      const data = await apiJson("/api/apply", {
+      const payload = {
         mode, ssid_2g: s2, ssid_5g: s5, keep_5g: k5,
         portal_en: portalEn, notify_en: notifyEn,
+        auto_hotspot: autoHs,
         pin_action: pinAction, portal_pin: newPin,
         restart: !!doRestart
-      });
+      };
+      if (lastStatus && lastStatus.charger_autoboot_supported) {
+        payload.charger_autoboot = chgAutoboot;
+      }
+      const data = await apiJson("/api/apply", payload);
       dirtyForm = false;
       renderStatus(data);
     }

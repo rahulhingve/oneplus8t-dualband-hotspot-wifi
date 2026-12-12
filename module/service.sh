@@ -106,7 +106,7 @@ refresh_softap_capability() {
 }
 
 : > "$LOGFILE"
-log "Starting dual-band SoftAP + Router Portal setup (v3.0)..."
+log "Starting dual-band SoftAP + Router Portal setup (v3.1)..."
 
 if [ ! -f "$CFG_FILE" ]; then
   cat > "$CFG_FILE" << 'EOF'
@@ -116,6 +116,7 @@ ssid_5g=
 keep_5g=1
 portal_en=1
 notify_en=1
+auto_hotspot=1
 portal_pin=
 EOF
   chmod 0600 "$CFG_FILE"
@@ -148,6 +149,28 @@ if [ -x "$HSCTL" ]; then
   log "Applied hsctl config: $("$HSCTL" status </dev/null 2>&1)"
   "$HSCTL" daemon --bg --replace </dev/null >/dev/null 2>&1 || true
   log "Started hsctl router daemon (pid=$(cat /data/adb/dualband_hotspot.pid 2>/dev/null))."
+
+  AUTO_HS="$(sed -n 's/^auto_hotspot=//p' "$CFG_FILE" 2>/dev/null | head -n 1)"
+  if [ "${AUTO_HS:-1}" = "1" ]; then
+    log "auto_hotspot=1: waiting for tethering service before starting SoftAP..."
+    j=0
+    while [ "$j" -lt 20 ]; do
+      if service check tethering </dev/null 2>&1 | grep -q "found"; then
+        break
+      fi
+      sleep 2
+      j=$((j + 1))
+    done
+    k=0
+    while [ "$k" -lt 4 ]; do
+      if "$HSCTL" start-hotspot </dev/null >/dev/null 2>&1; then
+        log "Auto-started Dual-Band Hotspot cleanly (attempt $((k + 1)))."
+        break
+      fi
+      sleep 3
+      k=$((k + 1))
+    done
+  fi
 fi
 
 FEATURES="$(cmd wifi get-softap-supported-features </dev/null 2>&1 | tr '\n' ',')"

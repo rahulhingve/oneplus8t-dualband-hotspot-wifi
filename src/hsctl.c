@@ -93,9 +93,11 @@ typedef __UINT64_TYPE__ uint64_t;
 #define SYS_close 57
 #define SYS_pipe2 59
 #define SYS_getdents64 61
+#define SYS_lseek 62
 #define SYS_read 63
 #define SYS_write 64
 #define SYS_ppoll 73
+#define SYS_fsync 82
 #define SYS_exit_group 94
 #define SYS_nanosleep 101
 #define SYS_clock_gettime 113
@@ -128,6 +130,8 @@ typedef __UINT64_TYPE__ uint64_t;
 #define ADB_DIR "/data/adb"
 #define CFG_PATH "/data/adb/dualband_hotspot.conf"
 #define PID_PATH "/data/adb/dualband_hotspot.pid"
+#define DEVINFO_PATH "/dev/block/bootdevice/by-name/devinfo"
+#define DEVINFO_PATH_ALT "/dev/block/by-name/devinfo"
 #define WEB_HTML_PATH "/data/adb/modules/lunaris_dualband_hotspot/webroot/index.html"
 #define PORTAL_PORT 8080
 #define DNS_PORT 8053
@@ -710,6 +714,7 @@ struct hs_config {
     int keep_5g;         /* 1 = anti-drop, 0 = stock 300s */
     int portal_en;       /* 1 = LAN HTTP/DNS portal active */
     int notify_en;       /* 1 = Android notification on hotspot UP */
+    int auto_hotspot;    /* 1 = auto-start hotspot after boot */
     char portal_pin[32]; /* optional router portal PIN */
 };
 
@@ -719,6 +724,7 @@ static void load_config(struct hs_config *cfg) {
     cfg->keep_5g = 1;
     cfg->portal_en = 1;
     cfg->notify_en = 1;
+    cfg->auto_hotspot = 1;
 
     char buf[1536];
     int n = read_file_all(CFG_PATH, buf, sizeof(buf));
@@ -751,6 +757,8 @@ static void load_config(struct hs_config *cfg) {
             cfg->portal_en = (parse_int(line + 10) != 0) ? 1 : 0;
         } else if (s_starts(line, "notify_en=")) {
             cfg->notify_en = (parse_int(line + 10) != 0) ? 1 : 0;
+        } else if (s_starts(line, "auto_hotspot=")) {
+            cfg->auto_hotspot = (parse_int(line + 13) != 0) ? 1 : 0;
         } else if (s_starts(line, "portal_pin=")) {
             s_cpy(cfg->portal_pin, line + 11, sizeof(cfg->portal_pin));
             sanitize_pin(cfg->portal_pin);
@@ -768,6 +776,7 @@ static int save_config(const struct hs_config *cfg) {
     sb_puts(&sb, "keep_5g="); sb_puts(&sb, cfg->keep_5g ? "1\n" : "0\n");
     sb_puts(&sb, "portal_en="); sb_puts(&sb, cfg->portal_en ? "1\n" : "0\n");
     sb_puts(&sb, "notify_en="); sb_puts(&sb, cfg->notify_en ? "1\n" : "0\n");
+    sb_puts(&sb, "auto_hotspot="); sb_puts(&sb, cfg->auto_hotspot ? "1\n" : "0\n");
     sb_puts(&sb, "portal_pin="); sb_puts(&sb, cfg->portal_pin); sb_putc(&sb, '\n');
     return write_file_all(CFG_PATH, sb.data, sb.len, 0600);
 }
@@ -1141,16 +1150,7 @@ static int hotspot_active(void) {
     return 0;
 }
 
-static int restart_hotspot(int expect_dual) {
-    if (hotspot_active()) {
-        char *stop_cmd[] = {"/system/bin/cmd", "wifi", "stop-softap", NULL};
-        run_exec(0, stop_cmd);
-        for (int i = 0; i < 25; i++) {
-            if (!hotspot_active() && !file_exists(CTRL_DIR "/wlan2")) break;
-            sleep_ms(200);
-        }
-        sleep_ms(400);
-    }
+static int start_hotspot(int expect_dual) {
     char *start_cmd[] = {
         "/system/bin/service", "call", "tethering", "4",
         "i32", "1", "i32", "48", "i32", "0", "i32", "0",
@@ -1166,6 +1166,91 @@ static int restart_hotspot(int expect_dual) {
         sleep_ms(200);
     }
     return rc;
+}
+
+static int restart_hotspot(int expect_dual) {
+    if (hotspot_active()) {
+        char *stop_cmd[] = {"/system/bin/cmd", "wifi", "stop-softap", NULL};
+        run_exec(0, stop_cmd);
+        for (int i = 0; i < 25; i++) {
+            if (!hotspot_active() && !file_exists(CTRL_DIR "/wlan2")) break;
+            sleep_ms(200);
+        }
+        sleep_ms(400);
+    }
+    return start_hotspot(expect_dual);
+}
+
+/* --- Qualcomm ABL devinfo off-mode-charge flag (identical to fastboot oem off-mode-charge 0/1) --- */
+
+static int devinfo_open(int flags) {
+    int fd = (int)sc6(SYS_openat, AT_FDCWD, (long)DEVINFO_PATH, flags, 0, 0, 0);
+    if (fd < 0) fd = (int)sc6(SYS_openat, AT_FDCWD, (long)DEVINFO_PATH_ALT, flags, 0, 0, 0);
+    return fd;
+}
+
+static int devinfo_magic_ok(const uint8_t *blk) {
+    const char *magic = "ANDROID-BOOT!";
+    for (int i = 0; i < 13; i++) {
+        if (blk[i] != (uint8_t)magic[i]) return 0;
+    }
+    return 1;
+}
+
+static int devinfo_read_blk(int fd, uint8_t *blk, size_t sz) {
+    size_t got = 0;
+    while (got < sz) {
+        long r = sc6(SYS_read, fd, (long)(blk + got), (long)(sz - got), 0, 0, 0);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    return (got == sz && devinfo_magic_ok(blk)) ? 0 : -1;
+}
+
+static void devinfo_get_autoboot(int *supported, int *autoboot_en) {
+    uint8_t blk[4096];
+    *supported = 0;
+    *autoboot_en = 0;
+    int fd = devinfo_open(O_RDONLY);
+    if (fd < 0) return;
+    if (devinfo_read_blk(fd, blk, sizeof(blk)) == 0) {
+        *supported = 1;
+        *autoboot_en = (blk[15] == 0) ? 1 : 0;
+    }
+    sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+}
+
+static int devinfo_set_autoboot(int autoboot_en) {
+    uint8_t blk[4096];
+    uint8_t desired = autoboot_en ? 0 : 1;
+    int fd = devinfo_open(O_RDWR);
+    if (fd < 0) return -1;
+    if (devinfo_read_blk(fd, blk, sizeof(blk)) < 0) {
+        sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+        return -2;
+    }
+    if (blk[15] == desired) {
+        sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+        return 0;
+    }
+    blk[15] = desired;
+    if (sc6(SYS_lseek, fd, 0, 0 /* SEEK_SET */, 0, 0, 0) < 0) {
+        sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+        return -3;
+    }
+    size_t sent = 0;
+    while (sent < sizeof(blk)) {
+        long w = sc6(SYS_write, fd, (long)(blk + sent), (long)(sizeof(blk) - sent), 0, 0, 0);
+        if (w <= 0) break;
+        sent += (size_t)w;
+    }
+    sc6(SYS_fsync, fd, 0, 0, 0, 0, 0);
+    sc6(SYS_close, fd, 0, 0, 0, 0, 0);
+    if (sent != sizeof(blk)) return -4;
+
+    int sup = 0, cur = 0;
+    devinfo_get_autoboot(&sup, &cur);
+    return (sup && cur == (autoboot_en ? 1 : 0)) ? 0 : -5;
 }
 
 /* --- Connected Client Scanner + Concurrent Non-Blocking RTSP (:554) Probe --- */
@@ -1381,7 +1466,7 @@ static void probe_rtsp_ports(struct client_info *cl, int count) {
         }
     }
 
-    int64_t deadline = mono_ms() + 180;
+    int64_t deadline = mono_ms() + 400;
     while (nfds > 0) {
         int64_t rem = deadline - mono_ms();
         if (rem <= 0) break;
@@ -1753,13 +1838,19 @@ static void build_status_json(struct sbuf *sb, const struct hs_config *cfg,
         fmt_ipv4(br_mask, netmask, sizeof(netmask));
     }
 
-    sb_puts(sb, "{\"version\":\"v3.0\"");
+    int di_sup = 0, di_auto = 0;
+    devinfo_get_autoboot(&di_sup, &di_auto);
+
+    sb_puts(sb, "{\"version\":\"v3.1\"");
     sb_puts(sb, ",\"mode\":"); sb_jstr(sb, cfg->mode);
     sb_puts(sb, ",\"ssid_2g\":"); sb_jstr(sb, cfg->ssid_2g);
     sb_puts(sb, ",\"ssid_5g\":"); sb_jstr(sb, cfg->ssid_5g);
     sb_puts(sb, ",\"keep_5g\":"); sb_puts(sb, cfg->keep_5g ? "true" : "false");
     sb_puts(sb, ",\"portal_en\":"); sb_puts(sb, cfg->portal_en ? "true" : "false");
     sb_puts(sb, ",\"notify_en\":"); sb_puts(sb, cfg->notify_en ? "true" : "false");
+    sb_puts(sb, ",\"auto_hotspot\":"); sb_puts(sb, cfg->auto_hotspot ? "true" : "false");
+    sb_puts(sb, ",\"charger_autoboot_supported\":"); sb_puts(sb, di_sup ? "true" : "false");
+    sb_puts(sb, ",\"charger_autoboot\":"); sb_puts(sb, di_auto ? "true" : "false");
     sb_puts(sb, ",\"pin_enabled\":"); sb_puts(sb, cfg->portal_pin[0] ? "true" : "false");
     sb_puts(sb, ",\"bridge\":"); sb_puts(sb, file_exists("/sys/class/net/ap_br_wlan2/flags") ? "true" : "false");
     sb_puts(sb, ",\"active\":"); sb_puts(sb, hotspot_active() ? "true" : "false");
@@ -2189,7 +2280,7 @@ static void handle_http_request(struct http_conn *c, struct hs_config *cfg, int 
             char locked_json[256];
             struct sbuf lsb;
             sb_init_buf(&lsb, locked_json, sizeof(locked_json));
-            sb_puts(&lsb, "{\"version\":\"v3.0\",\"locked\":true,\"pin_enabled\":true,\"gateway_ip\":");
+            sb_puts(&lsb, "{\"version\":\"v3.1\",\"locked\":true,\"pin_enabled\":true,\"gateway_ip\":");
             sb_jstr(&lsb, gw);
             sb_puts(&lsb, "}\n");
             set_http_resp(c, "200 OK", "application/json", NULL, lsb.data, lsb.len);
@@ -2246,6 +2337,12 @@ static void handle_http_request(struct http_conn *c, struct hs_config *cfg, int 
         cfg->keep_5g = json_get_bool(body, "keep_5g", cfg->keep_5g);
         cfg->portal_en = json_get_bool(body, "portal_en", cfg->portal_en);
         cfg->notify_en = json_get_bool(body, "notify_en", cfg->notify_en);
+        cfg->auto_hotspot = json_get_bool(body, "auto_hotspot", cfg->auto_hotspot);
+
+        int req_autoboot = json_get_bool(body, "charger_autoboot", -1);
+        if (req_autoboot == 0 || req_autoboot == 1) {
+            devinfo_set_autoboot(req_autoboot);
+        }
 
         if (json_get_str(body, "pin_action", pin_act, sizeof(pin_act))) {
             if (s_eq(pin_act, "clear")) {
@@ -2775,6 +2872,47 @@ static int main_c(int argc, char **argv, char **envp) {
 
     if (s_eq(sub, "portal-teardown")) {
         teardown_portal_nat();
+        return 0;
+    }
+
+    if (s_eq(sub, "start-hotspot")) {
+        struct hs_config cfg;
+        load_config(&cfg);
+        apply_overlays(&cfg);
+        if (!hotspot_active()) {
+            start_hotspot(s_eq(cfg.mode, "split") || s_eq(cfg.mode, "dual"));
+        }
+        sync_all(&cfg);
+        setup_portal_nat(&cfg);
+        return hotspot_active() ? 0 : 1;
+    }
+
+    if (s_eq(sub, "charger-autoboot")) {
+        int sup = 0, cur = 0;
+        if (argc < 3 || s_eq(argv[2], "status")) {
+            devinfo_get_autoboot(&sup, &cur);
+            w_out(sup ? (cur ? "enabled\n" : "disabled\n") : "unsupported\n");
+            return sup ? 0 : 1;
+        }
+        int en = (s_eq(argv[2], "1") || s_eq(argv[2], "on") || s_eq(argv[2], "enable")) ? 1 : 0;
+        int rc = devinfo_set_autoboot(en);
+        if (rc < 0) {
+            w_err("devinfo update failed\n");
+            return 1;
+        }
+        w_out(en ? "enabled\n" : "disabled\n");
+        return 0;
+    }
+
+    if (s_eq(sub, "boot-set")) {
+        if (argc < 4) return 2;
+        struct hs_config cfg;
+        load_config(&cfg);
+        cfg.auto_hotspot = (parse_int(argv[2]) != 0) ? 1 : 0;
+        save_config(&cfg);
+        if (!s_eq(argv[3], "keep")) {
+            devinfo_set_autoboot(parse_int(argv[3]) != 0 ? 1 : 0);
+        }
         return 0;
     }
 
